@@ -1,0 +1,946 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex, nofollow">
+<title>My Games</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root {
+    --bg: #14161a;
+    --panel: #1d2026;
+    --panel-2: #262a32;
+    --border: #333844;
+    --text: #e8eaed;
+    --muted: #9aa0ab;
+    --accent: #e85d75;
+    --accent-2: #f2c14e;
+    --good: #5cc98a;
+    --bad: #e86a5d;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+  }
+  button, input, select, textarea { font: inherit; color: inherit; }
+
+  /* ---------- Header ---------- */
+  header {
+    position: sticky; top: 0; z-index: 10;
+    background: rgba(20,22,26,0.95);
+    backdrop-filter: blur(6px);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 24px;
+  }
+  .top-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 22px; letter-spacing: 0.5px; }
+  h1 span { color: var(--accent); }
+  .stats { color: var(--muted); font-size: 14px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .stats b { color: var(--text); }
+  .spacer { flex: 1; }
+  .controls { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+  .controls input[type=search] { flex: 1; min-width: 200px; }
+
+  input, select, textarea {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    outline: none;
+  }
+  input:focus, select:focus, textarea:focus { border-color: var(--accent); }
+  textarea { resize: vertical; min-height: 70px; width: 100%; }
+
+  .btn {
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 14px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .btn:hover { border-color: var(--muted); }
+  .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .btn.primary:hover { filter: brightness(1.1); }
+  .btn.danger { color: var(--bad); }
+  .btn.danger:hover { border-color: var(--bad); }
+
+  /* ---------- Grid ---------- */
+  main { padding: 24px; }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 20px;
+  }
+  .card { cursor: pointer; transition: transform 0.12s; }
+  .card:hover { transform: translateY(-3px); }
+  .cover {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    border-radius: var(--radius);
+    background: var(--panel-2);
+    border: 1px solid var(--border);
+    object-fit: cover;
+    display: block;
+  }
+  .cover.placeholder {
+    display: flex; align-items: center; justify-content: center;
+    text-align: center; padding: 12px;
+    color: var(--muted); font-weight: 600;
+  }
+  .card .title { margin-top: 8px; font-weight: 600; font-size: 15px; line-height: 1.25; }
+  .card .meta { font-size: 13px; color: var(--muted); margin-top: 2px; display: flex; justify-content: space-between; gap: 6px; }
+  .stars { color: var(--accent-2); letter-spacing: 1px; }
+  .badge {
+    display: inline-block; font-size: 11px; padding: 2px 7px; border-radius: 99px;
+    background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
+    text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .badge.finished { color: var(--good); border-color: rgba(92,201,138,0.4); }
+  .badge.playing { color: var(--accent-2); border-color: rgba(242,193,78,0.4); }
+  .badge.dropped { color: var(--bad); border-color: rgba(232,106,93,0.4); }
+  .badge.completed { color: var(--good); border-color: rgba(92,201,138,0.4); }
+  .badge.shelved { color: #7fb3ff; border-color: rgba(127,179,255,0.4); }
+
+  .empty { text-align: center; color: var(--muted); padding: 80px 20px; }
+  .empty p { margin: 6px 0; }
+
+  /* ---------- Modal ---------- */
+  .overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.65);
+    display: none; align-items: flex-start; justify-content: center;
+    z-index: 100; overflow-y: auto; padding: 40px 16px;
+  }
+  .overlay.open { display: flex; }
+  .modal {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 14px; width: 100%; max-width: 820px; padding: 24px;
+  }
+  .modal h2 { margin: 0 0 18px; }
+  .form-layout { display: grid; grid-template-columns: 200px 1fr; gap: 24px; }
+  @media (max-width: 640px) { .form-layout { grid-template-columns: 1fr; } }
+  .fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .fields .full { grid-column: 1 / -1; }
+  label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+  label input, label select { width: 100%; color: var(--text); }
+  .cover-picker { display: flex; flex-direction: column; gap: 8px; }
+  .cover-picker .cover { cursor: pointer; }
+  .hint { font-size: 12px; color: var(--muted); }
+  .row { display: flex; gap: 8px; align-items: center; }
+  .rating-row { display: flex; align-items: center; gap: 10px; }
+  .rating-row input[type=range] { flex: 1; padding: 0; accent-color: var(--accent-2); }
+  .rating-row .stars { min-width: 90px; font-size: 18px; }
+  .modal-actions { display: flex; gap: 10px; justify-content: flex-end; margin-top: 20px; }
+  .modal-actions .left { margin-right: auto; }
+
+  /* ---------- Detail view ---------- */
+  .detail { display: grid; grid-template-columns: 220px 1fr; gap: 24px; }
+  @media (max-width: 640px) { .detail { grid-template-columns: 1fr; } }
+  .detail h2 { margin: 0; }
+  .detail .sub { color: var(--muted); margin: 4px 0 12px; }
+  .info-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; margin: 14px 0; }
+  .info { background: var(--panel-2); border-radius: 8px; padding: 8px 10px; }
+  .info .k { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+  .info .v { font-weight: 600; margin-top: 2px; }
+  .progress { height: 6px; background: var(--border); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .progress div { height: 100%; background: var(--accent-2); }
+  .pc { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+  @media (max-width: 640px) { .pc { grid-template-columns: 1fr; } }
+  .pc h3 { margin: 0 0 6px; font-size: 14px; }
+  .pc .pros h3 { color: var(--good); }
+  .pc .cons h3 { color: var(--bad); }
+  .pc ul { margin: 0; padding-left: 18px; }
+  .pc li { margin: 3px 0; }
+  .notes { white-space: pre-wrap; background: var(--panel-2); border-radius: 8px; padding: 12px; margin-top: 14px; line-height: 1.5; }
+
+  .connect { display: flex; justify-content: center; padding: 80px 20px; }
+  .connect-box { max-width: 520px; background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 28px; text-align: center; }
+  .connect-box h2 { margin-top: 0; }
+  .connect-box p { color: var(--muted); line-height: 1.5; }
+  code { background: var(--panel-2); padding: 1px 5px; border-radius: 4px; color: var(--text); }
+
+  .toast {
+    position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%);
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    padding: 10px 18px; opacity: 0; transition: opacity 0.2s; pointer-events: none; z-index: 200;
+  }
+  .toast.show { opacity: 1; }
+
+  /* ---------- IGDB search ---------- */
+  .igdb { position: relative; margin-bottom: 18px; }
+  .igdb input { width: 100%; }
+  .igdb-results {
+    position: absolute; left: 0; right: 0; top: calc(100% + 4px); z-index: 5;
+    background: var(--panel-2); border: 1px solid var(--border); border-radius: 8px;
+    max-height: 360px; overflow-y: auto; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+  }
+  .igdb-item { display: flex; gap: 10px; align-items: center; padding: 8px 10px; cursor: pointer; }
+  .igdb-item:hover { background: var(--border); }
+  .igdb-item img, .igdb-noimg { width: 40px; height: 53px; object-fit: cover; border-radius: 4px; background: var(--panel); flex-shrink: 0; }
+  .igdb-title { font-weight: 600; }
+  .igdb-msg { padding: 12px; color: var(--muted); }
+
+  /* ---------- Rating, achievements, theme ---------- */
+  label.check, span.check { flex-direction: row; align-items: center; gap: 8px; color: var(--text); cursor: pointer; display: flex; }
+  label.check { align-self: end; padding-bottom: 9px; }
+  input[type=checkbox] { width: 16px; height: 16px; accent-color: var(--accent); margin: 0; }
+  .rating-row .score { min-width: 90px; font-weight: 600; color: var(--accent-2); }
+  .rating-row input[type=range]:disabled { opacity: 0.35; }
+  .trophy { font-size: 13px; }
+  .theme { margin-top: 12px; display: flex; flex-direction: column; gap: 6px; }
+  .theme iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 8px; }
+  .theme a { text-align: center; }
+</style>
+</head>
+<body>
+
+<header id="header" hidden>
+  <div class="top-row">
+    <h1>My <span>Games</span></h1>
+    <div class="stats" id="stats"></div>
+    <div class="spacer"></div>
+    <button class="btn" id="importBtn" title="Load games from an old backup (games.json + cover images)">Import</button>
+    <input type="file" id="importFile" accept=".json,application/json,image/*" multiple hidden>
+    <button class="btn" id="logoutBtn">Log out</button>
+    <button class="btn primary" id="addBtn">+ Add game</button>
+  </div>
+  <div class="controls">
+    <input type="search" id="search" placeholder="Search title, edition, platform, notes…">
+    <select id="filterStatus">
+      <option value="">All statuses</option>
+    </select>
+    <select id="filterPlatform">
+      <option value="">All platforms</option>
+    </select>
+    <select id="sortBy">
+      <option value="added">Recently added</option>
+      <option value="title">Title (A–Z)</option>
+      <option value="rating">Rating (high → low)</option>
+      <option value="year">Release year (new → old)</option>
+      <option value="playtime">Playtime (most → least)</option>
+    </select>
+  </div>
+</header>
+
+<!-- Login screen -->
+<div class="connect" id="login" hidden>
+  <form class="connect-box" id="loginForm">
+    <h2>My <span style="color:var(--accent)">Games</span></h2>
+    <p>Enter your password to continue.</p>
+    <input type="password" id="password" placeholder="Password" autocomplete="current-password" required
+           style="width:100%;margin-bottom:12px">
+    <button class="btn primary" type="submit" style="width:100%">Log in</button>
+    <p class="hint" id="loginError" style="color:var(--bad)"></p>
+  </form>
+</div>
+
+<main id="main" hidden>
+  <div class="grid" id="grid"></div>
+  <div class="empty" id="empty" hidden>
+    <p style="font-size:18px;color:var(--text)">No games yet</p>
+    <p>Click <b>+ Add game</b> to add your first one.</p>
+  </div>
+</main>
+
+<div class="connect" id="loading"><p class="hint">Loading…</p></div>
+
+<!-- Add / Edit modal -->
+<div class="overlay" id="editOverlay">
+  <div class="modal">
+    <h2 id="editTitle">Add game</h2>
+
+    <div class="igdb">
+      <input type="search" id="igdbSearch" placeholder="🔍 Search IGDB to auto-fill (type a game name)…" autocomplete="off">
+      <div class="igdb-results" id="igdbResults" hidden></div>
+    </div>
+
+    <form id="gameForm" autocomplete="off">
+      <div class="form-layout">
+        <div class="cover-picker">
+          <div id="coverPreview"></div>
+          <input type="file" id="coverFile" accept="image/*" hidden>
+          <button type="button" class="btn" id="coverUploadBtn">Choose image…</button>
+          <input type="url" id="coverUrl" placeholder="…or paste image URL">
+          <button type="button" class="btn danger" id="coverRemoveBtn">Remove cover</button>
+          <div class="hint">Tip: you can also paste an image with Ctrl+V or drag one onto the cover.</div>
+        </div>
+
+        <div class="fields">
+          <label class="full">Title *
+            <input id="f_title" required>
+          </label>
+          <label>Edition
+            <input id="f_edition" placeholder="e.g. Game of the Year">
+          </label>
+          <label>Developer
+            <input id="f_developer" placeholder="e.g. Capcom">
+          </label>
+          <label>Platform
+            <input id="f_platform" list="platformList" placeholder="e.g. PC, PS5">
+            <datalist id="platformList"></datalist>
+          </label>
+          <label>Release year
+            <input id="f_year" type="number" min="1950" max="2100">
+          </label>
+          <label>Status
+            <select id="f_status"></select>
+          </label>
+          <label>Playtime (hours)
+            <input id="f_playtime" type="number" min="0" step="0.5">
+          </label>
+          <label class="check">
+            <input id="f_all_achievements" type="checkbox"> 🏆 All achievements
+          </label>
+          <label class="full">Rating
+            <div class="rating-row">
+              <input id="f_rating" type="range" min="0" max="10" step="0.5" value="5">
+              <span class="score" id="ratingPreview"></span>
+              <span class="check"><input id="f_unrated" type="checkbox"> Unrated</span>
+            </div>
+          </label>
+          <label>Pros (one per line)
+            <textarea id="f_pros"></textarea>
+          </label>
+          <label>Cons (one per line)
+            <textarea id="f_cons"></textarea>
+          </label>
+          <label class="full">Notes
+            <textarea id="f_notes" style="min-height:100px"></textarea>
+          </label>
+        </div>
+      </div>
+      <div class="modal-actions">
+        <button type="button" class="btn" id="cancelBtn">Cancel</button>
+        <button type="submit" class="btn primary" id="saveBtn">Save</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Detail modal -->
+<div class="overlay" id="detailOverlay">
+  <div class="modal" id="detailContent"></div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* =========================================================
+   Settings
+   ========================================================= */
+const SUPABASE_URL = "https://tpxgzcbtseuaxpqdavdq.supabase.co";
+const SUPABASE_KEY = "sb_publishable_IjvBTtBEKDH8ZFXK7EApAw_21shi9lR"; // publishable key – safe to be public
+const OWNER_EMAIL  = "mattis.maemurd@gmail.com"; // the email of the user you created in Supabase → Authentication
+
+const STATUSES = [
+  { value: "backlog",   label: "Backlog" },
+  { value: "playing",   label: "Playing" },
+  { value: "completed", label: "Completed" },
+  { value: "dropped",   label: "Dropped" },
+  { value: "shelved",   label: "Shelved" },
+];
+const COVER_MAX_WIDTH = 480;   // uploaded images are shrunk to this width
+const COVER_BUCKET = "covers"; // Supabase Storage bucket for uploaded covers
+
+const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+
+/* =========================================================
+   State + helpers
+   ========================================================= */
+let user = null;
+let games = [];
+let editingId = null;
+let currentCover = "";   // URL, or "data:..." for a newly uploaded image
+let currentIgdbId = null;
+
+const $ = id => document.getElementById(id);
+
+function esc(str) {
+  return String(str ?? "").replace(/[&<>"']/g, c =>
+    ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// Rating 0–10 (halves allowed), null = unrated
+function scoreText(r) {
+  if (r === null || r === undefined) return "";
+  return "★ " + Number(r);
+}
+
+function trophy(g) {
+  return g.all_achievements ? `<span class="trophy" title="All achievements">🏆</span>` : "";
+}
+
+function statusLabel(v) {
+  return (STATUSES.find(s => s.value === v) || {}).label || v || "";
+}
+
+function lines(text) {
+  return String(text || "").split("\n").map(s => s.trim()).filter(Boolean);
+}
+
+function numOrNull(v) {
+  return v === "" || v === null || v === undefined ? null : Number(v);
+}
+
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => t.classList.remove("show"), 2500);
+}
+
+function showError(what, error) {
+  console.error(what, error);
+  alert(what + ": " + (error && error.message ? error.message : error));
+}
+
+function coverHTML(game) {
+  if (game.cover) {
+    return `<img class="cover" src="${esc(game.cover)}" alt="" loading="lazy"
+             onerror="this.outerHTML='<div class=&quot;cover placeholder&quot;>${esc(esc(game.title || "No cover"))}</div>'">`;
+  }
+  return `<div class="cover placeholder">${esc(game.title || "No cover")}</div>`;
+}
+
+function show(screen) {
+  $("loading").hidden = screen !== "loading";
+  $("login").hidden = screen !== "login";
+  $("header").hidden = screen !== "app";
+  $("main").hidden = screen !== "app";
+}
+
+/* =========================================================
+   Login
+   ========================================================= */
+$("loginForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  $("loginError").textContent = "";
+  const { error } = await sb.auth.signInWithPassword({ email: OWNER_EMAIL, password: $("password").value });
+  if (error) {
+    $("loginError").textContent = error.message === "Invalid login credentials" ? "Wrong password" : error.message;
+    return;
+  }
+  $("password").value = "";
+});
+
+$("logoutBtn").onclick = () => sb.auth.signOut();
+
+sb.auth.onAuthStateChange((event, session) => {
+  const newUser = session ? session.user : null;
+  if ((newUser && newUser.id) === (user && user.id)) return; // nothing changed
+  user = newUser;
+  if (user) {
+    loadGames();
+  } else {
+    games = [];
+    show("login");
+    setTimeout(() => $("password").focus(), 50);
+  }
+});
+
+/* =========================================================
+   Database
+   ========================================================= */
+async function loadGames() {
+  show("loading");
+  const { data, error } = await sb.from("games").select("*").order("created_at", { ascending: false });
+  if (error) { showError("Couldn't load your games", error); return; }
+  games = data;
+  show("app");
+  render();
+}
+
+// Uploads a "data:..." image to Storage and returns its public URL
+async function uploadCover(gameId, dataUrl) {
+  const blob = await (await fetch(dataUrl)).blob();
+  const path = `${user.id}/${gameId}.jpg`;
+  const { error } = await sb.storage.from(COVER_BUCKET).upload(path, blob, { upsert: true, contentType: "image/jpeg" });
+  if (error) throw error;
+  const { data } = sb.storage.from(COVER_BUCKET).getPublicUrl(path);
+  return data.publicUrl + "?v=" + Date.now(); // ?v= makes the browser show the new image right away
+}
+
+function isOwnStoredCover(url) {
+  return typeof url === "string" && url.includes(`/storage/v1/object/public/${COVER_BUCKET}/`);
+}
+
+async function deleteStoredCover(gameId) {
+  await sb.storage.from(COVER_BUCKET).remove([`${user.id}/${gameId}.jpg`]);
+}
+
+/* =========================================================
+   Rendering the list
+   ========================================================= */
+function render() {
+  const q = $("search").value.trim().toLowerCase();
+  const st = $("filterStatus").value;
+  const pf = $("filterPlatform").value;
+  const sort = $("sortBy").value;
+
+  let list = games.filter(g => {
+    if (st && g.status !== st) return false;
+    if (pf && (g.platform || "") !== pf) return false;
+    if (q) {
+      const hay = [g.title, g.edition, g.developer, g.platform, g.notes, g.pros, g.cons, g.year].join(" ").toLowerCase();
+      if (!hay.includes(q)) return false;
+    }
+    return true;
+  });
+
+  const by = {
+    added:    (a, b) => (b.created_at || "").localeCompare(a.created_at || ""),
+    title:    (a, b) => (a.title || "").localeCompare(b.title || ""),
+    rating:   (a, b) => (b.rating ?? -1) - (a.rating ?? -1), // unrated goes last
+    year:     (a, b) => (b.year || 0) - (a.year || 0),
+    playtime: (a, b) => (b.playtime || 0) - (a.playtime || 0),
+  };
+  list.sort(by[sort]);
+
+  $("grid").innerHTML = list.map(g => `
+    <div class="card" data-id="${esc(g.id)}">
+      ${coverHTML(g)}
+      <div class="title">${esc(g.title)}</div>
+      <div class="meta">
+        <span class="stars">${scoreText(g.rating)} ${trophy(g)}</span>
+        <span>${g.status ? `<span class="badge ${esc(g.status)}">${esc(statusLabel(g.status))}</span>` : ""}</span>
+      </div>
+    </div>`).join("");
+
+  $("empty").hidden = games.length > 0;
+  if (games.length > 0 && list.length === 0) {
+    $("grid").innerHTML = `<div class="empty" style="grid-column:1/-1">No games match your search.</div>`;
+  }
+
+  renderStats();
+  renderPlatformOptions();
+}
+
+function renderStats() {
+  const rated = games.filter(g => g.rating !== null && g.rating !== undefined);
+  const avg = rated.length ? (rated.reduce((s, g) => s + Number(g.rating), 0) / rated.length).toFixed(1) : "–";
+  const hours = games.reduce((s, g) => s + (Number(g.playtime) || 0), 0);
+  const done = games.filter(g => g.status === "completed").length;
+  const trophies = games.filter(g => g.all_achievements).length;
+  $("stats").innerHTML = `
+    <span><b>${games.length}</b> games</span>
+    <span><b>${done}</b> completed</span>
+    <span><b>${trophies}</b> 🏆</span>
+    <span><b>${Math.round(hours)}</b> hours</span>
+    <span>avg <b>${avg}</b> / 10</span>`;
+}
+
+function renderPlatformOptions(extra = []) {
+  const platforms = [...new Set(games.map(g => g.platform).filter(Boolean))].sort();
+  const sel = $("filterPlatform");
+  const current = sel.value;
+  sel.innerHTML = `<option value="">All platforms</option>` +
+    platforms.map(p => `<option ${p === current ? "selected" : ""}>${esc(p)}</option>`).join("");
+  const suggestions = [...new Set([...extra, ...platforms])];
+  $("platformList").innerHTML = suggestions.map(p => `<option value="${esc(p)}">`).join("");
+}
+
+/* =========================================================
+   Detail view
+   ========================================================= */
+function openDetail(id) {
+  const g = games.find(x => x.id === id);
+  if (!g) return;
+
+  const info = [];
+  info.push(["Rating", g.rating !== null && g.rating !== undefined
+    ? `<span class="stars">★</span> ${g.rating} / 10` : `<span class="hint">Unrated</span>`]);
+  if (g.status) info.push(["Status", esc(statusLabel(g.status))]);
+  if (g.platform) info.push(["Platform", esc(g.platform)]);
+  if (g.playtime != null) info.push(["Playtime", `${esc(g.playtime)} h`]);
+  if (g.all_achievements) info.push(["Achievements", "🏆 All unlocked"]);
+
+  const pros = lines(g.pros), cons = lines(g.cons);
+  const sub = [g.edition, g.developer, g.year].filter(Boolean).map(esc).join(" · ");
+
+  $("detailContent").innerHTML = `
+    <div class="detail">
+      <div>
+        ${coverHTML(g)}
+        <div class="theme">
+          <button class="btn" id="themeBtn">▶ Play theme</button>
+          <div id="themePlayer"></div>
+          <a href="#" class="hint" id="themeChange">${g.theme_video ? "Wrong song? Change it" : "Set song manually"}</a>
+        </div>
+      </div>
+      <div>
+        <h2>${esc(g.title)}</h2>
+        <div class="sub">${sub}</div>
+        <div class="info-grid">
+          ${info.map(([k, v]) => `<div class="info"><div class="k">${k}</div><div class="v">${v}</div></div>`).join("")}
+        </div>
+        ${(pros.length || cons.length) ? `
+        <div class="pc">
+          <div class="pros"><h3>Pros</h3>${pros.length ? `<ul>${pros.map(p => `<li>${esc(p)}</li>`).join("")}</ul>` : `<span class="hint">–</span>`}</div>
+          <div class="cons"><h3>Cons</h3>${cons.length ? `<ul>${cons.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : `<span class="hint">–</span>`}</div>
+        </div>` : ""}
+        ${g.notes ? `<div class="notes">${esc(g.notes)}</div>` : ""}
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button class="btn danger left" id="deleteBtn">Delete</button>
+      <button class="btn" id="closeDetailBtn">Close</button>
+      <button class="btn primary" id="editBtn">Edit</button>
+    </div>`;
+
+  $("themeBtn").onclick = () => playTheme(g);
+  $("themeChange").onclick = e => { e.preventDefault(); changeTheme(g); };
+  $("closeDetailBtn").onclick = closeDetail;
+  $("editBtn").onclick = () => { closeDetail(); openEdit(id); };
+  $("deleteBtn").onclick = async () => {
+    if (!confirm(`Delete "${g.title}"? This can't be undone.`)) return;
+    const { error } = await sb.from("games").delete().eq("id", id);
+    if (error) { showError("Couldn't delete", error); return; }
+    if (isOwnStoredCover(g.cover)) await deleteStoredCover(id);
+    games = games.filter(x => x.id !== id);
+    closeDetail();
+    render();
+    toast("Game deleted");
+  };
+  $("detailOverlay").classList.add("open");
+}
+
+function closeDetail() {
+  $("detailOverlay").classList.remove("open");
+  $("detailContent").innerHTML = ""; // stops the music
+}
+
+/* ---------- Theme music (YouTube) ---------- */
+async function playTheme(g) {
+  const btn = $("themeBtn");
+  if (!g.theme_video) {
+    btn.textContent = "Searching…";
+    btn.disabled = true;
+    const { data, error } = await sb.functions.invoke("igdb", {
+      body: { action: "theme", title: g.title, year: g.year, igdbId: g.igdb_id },
+    });
+    btn.disabled = false;
+    if (error || !data || !data.videoId) {
+      console.error(error || data);
+      btn.textContent = "▶ Play theme";
+      toast("Couldn't find the theme – use “Set song manually”");
+      return;
+    }
+    await saveThemeVideo(g, data.videoId);
+  }
+  btn.hidden = true;
+  $("themePlayer").innerHTML = `
+    <iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(g.theme_video)}?autoplay=1"
+            allow="autoplay; encrypted-media" allowfullscreen></iframe>`;
+  $("themeChange").textContent = "Wrong song? Change it";
+}
+
+async function saveThemeVideo(g, videoId) {
+  const { error } = await sb.from("games").update({ theme_video: videoId }).eq("id", g.id);
+  if (error) { showError("Couldn't save the song", error); return; }
+  g.theme_video = videoId;
+}
+
+function youtubeId(text) {
+  text = String(text || "").trim();
+  const m = text.match(/(?:v=|youtu\.be\/|embed\/|shorts\/)([\w-]{11})/);
+  if (m) return m[1];
+  return /^[\w-]{11}$/.test(text) ? text : null;
+}
+
+async function changeTheme(g) {
+  const input = prompt("Paste a YouTube link for this game's theme (leave empty to search again automatically):", "");
+  if (input === null) return;
+  const id = input.trim() ? youtubeId(input) : null;
+  if (input.trim() && !id) { toast("That doesn't look like a YouTube link"); return; }
+  if (id) {
+    await saveThemeVideo(g, id);
+  } else {
+    await sb.from("games").update({ theme_video: null }).eq("id", g.id);
+    g.theme_video = null;
+  }
+  $("themeBtn").hidden = false;
+  $("themePlayer").innerHTML = "";
+  playTheme(g);
+}
+
+/* =========================================================
+   Add / edit form
+   ========================================================= */
+const FIELDS = ["title", "edition", "developer", "platform", "year", "status", "playtime", "pros", "cons", "notes"];
+const NUMERIC = ["year", "playtime"];
+
+function openEdit(id = null) {
+  editingId = id;
+  const g = id ? games.find(x => x.id === id) : {};
+  $("editTitle").textContent = id ? "Edit game" : "Add game";
+  for (const f of FIELDS) {
+    $("f_" + f).value = g[f] ?? (f === "status" ? "backlog" : "");
+  }
+  $("f_all_achievements").checked = !!g.all_achievements;
+  const unrated = g.rating === null || g.rating === undefined;
+  $("f_unrated").checked = unrated;
+  $("f_rating").value = unrated ? 5 : g.rating;
+  currentCover = g.cover || "";
+  currentIgdbId = g.igdb_id || null;
+  $("coverUrl").value = isOwnStoredCover(currentCover) ? "" : currentCover;
+  $("igdbSearch").value = "";
+  $("igdbResults").hidden = true;
+  renderPlatformOptions();
+  updateCoverPreview();
+  updateRatingPreview();
+  $("editOverlay").classList.add("open");
+  setTimeout(() => (id ? $("f_title") : $("igdbSearch")).focus(), 50);
+}
+
+function closeEdit() { $("editOverlay").classList.remove("open"); }
+
+function updateCoverPreview() {
+  $("coverPreview").innerHTML = currentCover
+    ? `<img class="cover" src="${esc(currentCover)}" alt="">`
+    : `<div class="cover placeholder">Click to add cover</div>`;
+}
+
+function updateRatingPreview() {
+  const unrated = $("f_unrated").checked;
+  $("f_rating").disabled = unrated;
+  $("ratingPreview").textContent = unrated ? "Unrated" : `★ ${Number($("f_rating").value)} / 10`;
+}
+
+$("gameForm").addEventListener("submit", async e => {
+  e.preventDefault();
+  const existing = editingId ? games.find(x => x.id === editingId) : null;
+  const row = { igdb_id: currentIgdbId, updated_at: new Date().toISOString() };
+  for (const f of FIELDS) {
+    const v = $("f_" + f).value.trim();
+    row[f] = NUMERIC.includes(f) ? numOrNull(v) : (v || null);
+  }
+  row.all_achievements = $("f_all_achievements").checked;
+  row.rating = $("f_unrated").checked ? null : Number($("f_rating").value);
+  // A different game picked from IGDB → forget the old theme song
+  if (existing && existing.igdb_id !== currentIgdbId) row.theme_video = null;
+  if (!row.title) return;
+
+  $("saveBtn").disabled = true;
+  try {
+    const id = existing ? existing.id : crypto.randomUUID();
+    row.id = id;
+
+    if (currentCover.startsWith("data:")) {
+      row.cover = await uploadCover(id, currentCover);
+    } else {
+      row.cover = currentCover || null;
+      if (existing && isOwnStoredCover(existing.cover) && !isOwnStoredCover(row.cover)) {
+        await deleteStoredCover(id); // old uploaded image is no longer used
+      }
+    }
+
+    const { data, error } = await sb.from("games").upsert(row).select().single();
+    if (error) throw error;
+
+    if (existing) games = games.map(x => x.id === id ? data : x);
+    else games.unshift(data);
+
+    closeEdit();
+    render();
+    toast(existing ? "Changes saved" : "Game added");
+  } catch (err) {
+    showError("Couldn't save", err);
+  } finally {
+    $("saveBtn").disabled = false;
+  }
+});
+
+/* ---------- Cover image handling ---------- */
+function shrinkImage(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const scale = Math.min(1, COVER_MAX_WIDTH / img.width);
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(img.width * scale);
+        canvas.height = Math.round(img.height * scale);
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height);
+        resolve(canvas.toDataURL("image/jpeg", 0.85));
+      };
+      img.onerror = reject;
+      img.src = reader.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+async function useImageFile(file) {
+  if (!file || !file.type.startsWith("image/")) return;
+  try {
+    currentCover = await shrinkImage(file);
+    $("coverUrl").value = "";
+    updateCoverPreview();
+  } catch {
+    toast("Couldn't read that image");
+  }
+}
+
+$("coverUploadBtn").onclick = () => $("coverFile").click();
+$("coverPreview").onclick = () => $("coverFile").click();
+$("coverFile").onchange = e => { useImageFile(e.target.files[0]); e.target.value = ""; };
+$("coverUrl").oninput = e => { currentCover = e.target.value.trim(); updateCoverPreview(); };
+$("coverRemoveBtn").onclick = () => { currentCover = ""; $("coverUrl").value = ""; updateCoverPreview(); };
+
+$("coverPreview").addEventListener("dragover", e => e.preventDefault());
+$("coverPreview").addEventListener("drop", e => {
+  e.preventDefault();
+  useImageFile(e.dataTransfer.files[0]);
+});
+document.addEventListener("paste", e => {
+  if (!$("editOverlay").classList.contains("open")) return;
+  const item = [...e.clipboardData.items].find(i => i.type.startsWith("image/"));
+  if (item) { e.preventDefault(); useImageFile(item.getAsFile()); }
+});
+
+/* =========================================================
+   IGDB search (uses the "igdb" Edge Function in Supabase)
+   ========================================================= */
+let igdbTimer = null;
+let igdbLast = [];
+
+$("igdbSearch").addEventListener("input", () => {
+  clearTimeout(igdbTimer);
+  const q = $("igdbSearch").value.trim();
+  if (q.length < 2) { $("igdbResults").hidden = true; return; }
+  igdbTimer = setTimeout(() => searchIgdb(q), 400);
+});
+
+async function searchIgdb(q) {
+  const box = $("igdbResults");
+  box.hidden = false;
+  box.innerHTML = `<div class="igdb-msg">Searching…</div>`;
+  const { data, error } = await sb.functions.invoke("igdb", { body: { query: q } });
+  if (q !== $("igdbSearch").value.trim()) return; // user kept typing
+  if (error || !Array.isArray(data)) {
+    console.error(error || data);
+    box.innerHTML = `<div class="igdb-msg">IGDB search isn't set up yet (or failed). You can still fill the fields by hand.</div>`;
+    return;
+  }
+  igdbLast = data;
+  if (!data.length) { box.innerHTML = `<div class="igdb-msg">No games found.</div>`; return; }
+  box.innerHTML = data.map((g, i) => `
+    <div class="igdb-item" data-i="${i}">
+      ${g.cover ? `<img src="${esc(g.cover)}" alt="">` : `<div class="igdb-noimg"></div>`}
+      <div>
+        <div class="igdb-title">${esc(g.title)} ${g.year ? `<span class="hint">(${g.year})</span>` : ""}</div>
+        <div class="hint">${esc(g.platforms.join(", "))}</div>
+      </div>
+    </div>`).join("");
+}
+
+$("igdbResults").addEventListener("click", e => {
+  const item = e.target.closest(".igdb-item");
+  if (!item) return;
+  const g = igdbLast[Number(item.dataset.i)];
+  $("f_title").value = g.title;
+  if (g.year) $("f_year").value = g.year;
+  if (g.developer) $("f_developer").value = g.developer;
+  if (g.cover) { currentCover = g.cover; $("coverUrl").value = g.cover; updateCoverPreview(); }
+  currentIgdbId = g.igdbId;
+  if (g.platforms.length === 1) $("f_platform").value = g.platforms[0];
+  renderPlatformOptions(g.platforms); // offer this game's platforms as suggestions
+  $("igdbResults").hidden = true;
+  $("igdbSearch").value = "";
+  $("f_platform").focus();
+});
+
+/* =========================================================
+   Import from the older versions
+   - games.json from the folder version (+ select the cover images too)
+   - or a backup .json from the very first version
+   ========================================================= */
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  const jsonFile = files.find(f => f.name.endsWith(".json"));
+  if (!jsonFile) { toast("Select your games.json (and the cover images, if you have any)"); return; }
+
+  let incoming;
+  try {
+    const data = JSON.parse(await jsonFile.text());
+    incoming = Array.isArray(data) ? data : data.games;
+    if (!Array.isArray(incoming)) throw new Error();
+  } catch {
+    toast("That doesn't look like a valid games file");
+    return;
+  }
+  if (!confirm(`Import ${incoming.length} games?`)) return;
+
+  const images = {};
+  for (const f of files) if (f.type.startsWith("image/")) images[f.name] = f;
+
+  let count = 0;
+  for (const g of incoming) {
+    if (!g.title) continue;
+    const id = crypto.randomUUID();
+    let cover = g.cover || null;
+    try {
+      if (cover && cover.startsWith("data:")) {
+        cover = await uploadCover(id, cover);
+      } else if (cover && cover.startsWith("covers/")) {
+        const file = images[cover.split("/").pop()];
+        cover = file ? await uploadCover(id, await shrinkImage(file)) : null;
+      }
+    } catch { cover = null; }
+
+    const row = {
+      id, cover,
+      title: g.title, edition: g.edition || null, platform: g.platform || null,
+      year: g.year ?? null, playtime: g.playtime ?? null,
+      status: g.status === "finished" ? "completed" : (g.status || null),
+      // old versions: rating 0–5 (0 = unrated) and achievement counters
+      rating: g.rating ? g.rating * 2 : null,
+      all_achievements: !!(g.achTotal && g.achDone >= g.achTotal),
+      pros: g.pros || null, cons: g.cons || null, notes: g.notes || null,
+    };
+    const { error } = await sb.from("games").insert(row);
+    if (error) console.error("Import failed for", g.title, error); else count++;
+  }
+  await loadGames();
+  toast(`Imported ${count} games`);
+};
+
+/* =========================================================
+   Wiring
+   ========================================================= */
+$("filterStatus").innerHTML += STATUSES.map(s => `<option value="${s.value}">${s.label}</option>`).join("");
+$("f_status").innerHTML = STATUSES.map(s => `<option value="${s.value}">${s.label}</option>`).join("");
+
+$("addBtn").onclick = () => openEdit();
+$("cancelBtn").onclick = closeEdit;
+$("f_rating").oninput = updateRatingPreview;
+$("f_unrated").onchange = updateRatingPreview;
+["search", "filterStatus", "filterPlatform", "sortBy"].forEach(id => $(id).addEventListener("input", render));
+
+$("grid").addEventListener("click", e => {
+  const card = e.target.closest(".card");
+  if (card) openDetail(card.dataset.id);
+});
+
+$("editOverlay").addEventListener("mousedown", e => { if (e.target === $("editOverlay")) closeEdit(); });
+$("detailOverlay").addEventListener("mousedown", e => { if (e.target === $("detailOverlay")) closeDetail(); });
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") { closeEdit(); closeDetail(); }
+});
+
+// If nobody is logged in, onAuthStateChange shows the login screen
+sb.auth.getSession().then(({ data }) => { if (!data.session) show("login"); });
+</script>
+</body>
+</html>
