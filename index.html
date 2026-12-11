@@ -103,10 +103,11 @@
     background: var(--panel-2); border: 1px solid var(--border); color: var(--muted);
     text-transform: uppercase; letter-spacing: 0.5px;
   }
-  .badge.finished { color: var(--good); border-color: rgba(92,201,138,0.4); }
-  .badge.playing { color: var(--accent-2); border-color: rgba(242,193,78,0.4); }
+  .badge.backlog { color: var(--muted); }
+  .badge.playing { color: var(--good); border-color: rgba(92,201,138,0.4); }
+  .badge.completed { color: var(--accent-2); border-color: rgba(242,193,78,0.5); }
+  .badge.shelved { color: #7fb3ff; border-color: rgba(127,179,255,0.4); }
   .badge.dropped { color: var(--bad); border-color: rgba(232,106,93,0.4); }
-  .badge.completed { color: #7fb3ff; border-color: rgba(127,179,255,0.4); }
 
   .empty { text-align: center; color: var(--muted); padding: 80px 20px; }
   .empty p { margin: 6px 0; }
@@ -205,17 +206,22 @@
   .mini-player .pp:hover { filter: brightness(1.1); }
   .mini-player .pp:disabled { opacity: 0.6; cursor: default; }
   .mp-body { flex: 1; min-width: 0; }
-  .mp-title { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+  .mp-title { font-size: 12px; font-weight: 600; white-space: nowrap; overflow: hidden; margin-bottom: 4px; cursor: default;
+              -webkit-mask-image: linear-gradient(to right, #000 85%, transparent); mask-image: linear-gradient(to right, #000 85%, transparent); }
+  .mp-title span { display: inline-block; }
+  .mp-vol { margin-top: 4px; }
+  .mp-icon { background: none; border: 0; padding: 0; cursor: pointer; font-size: 13px; width: 18px; }
+  #themeVol { width: 90px; flex: 0 0 auto; }
   .mp-row { display: flex; align-items: center; gap: 8px; }
   .mp-time { font-size: 11px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums; }
-  #themeBar {
+  #themeBar, #themeVol {
     flex: 1; min-width: 0; height: 4px; padding: 0; border: 0; border-radius: 99px; cursor: pointer;
     -webkit-appearance: none; appearance: none;
     background: linear-gradient(to right, var(--accent) var(--pct, 0%), var(--border) var(--pct, 0%));
   }
   #themeBar:disabled { cursor: default; }
-  #themeBar::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
-  #themeBar::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
+  #themeBar::-webkit-slider-thumb, #themeVol::-webkit-slider-thumb { -webkit-appearance: none; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  #themeBar::-moz-range-thumb, #themeVol::-moz-range-thumb { width: 12px; height: 12px; border: 0; border-radius: 50%; background: #fff; }
   #ytHidden { position: fixed; left: -10000px; top: 0; width: 200px; height: 200px; opacity: 0; pointer-events: none; }
   .theme a { text-align: center; }
 </style>
@@ -592,10 +598,14 @@ function openDetail(id) {
           <div class="mini-player">
             <button class="pp" id="themeBtn" title="Play theme">▶</button>
             <div class="mp-body">
-              <div class="mp-title" id="themeTitle">Theme</div>
+              <div class="mp-title" id="themeTitle"><span>Theme</span></div>
               <div class="mp-row">
-                <input type="range" id="themeBar" min="0" max="100" step="0.1" value="0" disabled>
+                <input type="range" id="themeBar" min="0" max="100" step="1" value="0" disabled>
                 <span class="mp-time" id="themeTime">0:00</span>
+              </div>
+              <div class="mp-row mp-vol">
+                <button type="button" class="mp-icon" id="themeMute" title="Mute">🔊</button>
+                <input type="range" id="themeVol" min="0" max="100" step="1" value="${themeVolume}">
               </div>
             </div>
           </div>
@@ -624,6 +634,12 @@ function openDetail(id) {
 
   $("themeBtn").onclick = () => toggleTheme(g);
   $("themeBar").oninput = () => { themeDragging = true; $("themeTime").textContent = timeText($("themeBar").value); };
+  let volBeforeMute = themeVolume || 60;
+  $("themeVol").oninput = () => setVolume($("themeVol").value);
+  $("themeMute").onclick = () => {
+    if (themeVolume > 0) { volBeforeMute = themeVolume; setVolume(0); } else setVolume(volBeforeMute);
+  };
+  setVolume(themeVolume);
   $("themeBar").onchange = () => {
     if (ytPlayer) ytPlayer.seekTo(Number($("themeBar").value), true);
     themeDragging = false;
@@ -655,6 +671,49 @@ let ytPlayer = null;
 let ytTimer = null;
 let ytApi = null;
 let themeDragging = false;
+let themeVolume = 60;
+try { themeVolume = Number(localStorage.getItem("themeVolume") ?? 60); } catch { /* ignore */ }
+
+// Shows the song name; if it's too long, it scrolls when you hover over it
+function setThemeTitle(text) {
+  const box = $("themeTitle");
+  if (!box) return;
+  box.innerHTML = `<span>${esc(text)}</span>`;
+  box.title = text;
+  const span = box.firstChild;
+  box.onmouseenter = () => {
+    const extra = span.scrollWidth - box.clientWidth;
+    if (extra <= 0) return;
+    span.style.transition = `transform ${Math.max(2, extra / 30)}s linear`;
+    span.style.transform = `translateX(-${extra}px)`;
+  };
+  box.onmouseleave = () => {
+    span.style.transition = "transform 0.4s";
+    span.style.transform = "translateX(0)";
+  };
+}
+
+function setVolume(v) {
+  themeVolume = Math.max(0, Math.min(100, Number(v)));
+  try { localStorage.setItem("themeVolume", themeVolume); } catch { /* ignore */ }
+  if (ytPlayer && ytPlayer.setVolume) {
+    ytPlayer.setVolume(themeVolume);
+    if (themeVolume > 0 && ytPlayer.isMuted && ytPlayer.isMuted()) ytPlayer.unMute();
+  }
+  if ($("themeVol")) {
+    $("themeVol").value = themeVolume;
+    $("themeVol").style.setProperty("--pct", themeVolume + "%");
+    $("themeMute").textContent = themeVolume === 0 ? "🔇" : themeVolume < 50 ? "🔉" : "🔊";
+  }
+}
+
+// Arrow keys: ±5 seconds, space: play/pause (while a game window is open)
+function themeSeekBy(seconds) {
+  if (!ytPlayer || !ytPlayer.getCurrentTime) return;
+  const t = Math.max(0, Math.min(ytPlayer.getDuration() || 0, ytPlayer.getCurrentTime() + seconds));
+  ytPlayer.seekTo(t, true);
+  updateThemeProgress();
+}
 
 function loadYouTubeApi() {
   if (!ytApi) {
@@ -694,7 +753,7 @@ async function toggleTheme(g) {
   btn.textContent = "…";
 
   if (!g.theme_video) {
-    $("themeTitle").textContent = "Searching…";
+    setThemeTitle("Searching…");
     const { data, error } = await sb.functions.invoke("igdb", {
       body: { action: "theme", title: g.title, year: g.year, igdbId: g.igdb_id },
     });
@@ -702,7 +761,7 @@ async function toggleTheme(g) {
       console.error(error || data);
       btn.disabled = false;
       setPlayButton(false);
-      $("themeTitle").textContent = "Theme not found";
+      setThemeTitle("Theme not found");
       toast("Couldn't find the theme – use “Set song manually”");
       return;
     }
@@ -727,7 +786,8 @@ async function toggleTheme(g) {
       onReady: e => {
         e.target.playVideo();
         const data = e.target.getVideoData ? e.target.getVideoData() : {};
-        if ($("themeTitle")) $("themeTitle").textContent = $("themeTitle").title = (data && data.title) || "Theme";
+        setThemeTitle((data && data.title) || "Theme");
+        e.target.setVolume(themeVolume);
         if ($("themeBar")) $("themeBar").disabled = false;
         if ($("themeBtn")) $("themeBtn").disabled = false;
         ytTimer = setInterval(updateThemeProgress, 250);
@@ -797,7 +857,7 @@ async function changeTheme(g) {
     g.theme_video = null;
   }
   stopTheme();
-  $("themeTitle").textContent = "Theme";
+  setThemeTitle("Theme");
   toggleTheme(g);
 }
 
@@ -1068,6 +1128,15 @@ $("editOverlay").addEventListener("mousedown", e => { if (e.target === $("editOv
 $("detailOverlay").addEventListener("mousedown", e => { if (e.target === $("detailOverlay")) closeDetail(); });
 document.addEventListener("keydown", e => {
   if (e.key === "Escape") { closeEdit(); closeDetail(); }
+  const detailOpen = $("detailOverlay").classList.contains("open");
+  const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "range";
+  if (detailOpen && !typing && ytPlayer) {
+    if (e.key === "ArrowRight") { e.preventDefault(); themeSeekBy(5); }
+    if (e.key === "ArrowLeft")  { e.preventDefault(); themeSeekBy(-5); }
+    if (e.key === "ArrowUp")    { e.preventDefault(); setVolume(themeVolume + 10); }
+    if (e.key === "ArrowDown")  { e.preventDefault(); setVolume(themeVolume - 10); }
+    if (e.key === " ")          { e.preventDefault(); $("themeBtn").click(); }
+  }
 });
 
 // If nobody is logged in, onAuthStateChange shows the login screen
