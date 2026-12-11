@@ -2059,6 +2059,15 @@ $("f_unrated").onchange = updateRatingPreview;
 ["search", "filterStatus", "filterPlatform", "sortBy", "fDeveloper", "fYearFrom", "fYearTo", "fMinRating", "fTrophy", "fHasDlc"]
   .forEach(id => $(id).addEventListener("input", render));
 $("filtersBtn").onclick = () => { $("filterPanel").hidden = !$("filterPanel").hidden; };
+
+// Remember the chosen sorting between visits (saved in this browser)
+try {
+  const savedSort = localStorage.getItem("sortBy");
+  if (savedSort && [...$("sortBy").options].some(o => o.value === savedSort)) $("sortBy").value = savedSort;
+} catch { /* ignore */ }
+$("sortBy").addEventListener("change", () => {
+  try { localStorage.setItem("sortBy", $("sortBy").value); } catch { /* ignore */ }
+});
 $("fClear").onclick = () => {
   for (const id of ["fDeveloper", "fYearFrom", "fYearTo", "fMinRating"]) $(id).value = "";
   $("fTrophy").checked = false;
