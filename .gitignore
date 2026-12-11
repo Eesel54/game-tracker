@@ -1,0 +1,9 @@
+# Files Git should never upload to GitHub
+
+# PyCharm settings
+.idea/
+
+# Personal import/update files and backups (contain all my notes)
+my-games-import.json
+my-notes-update.json
+eesels-ratings-backup-*.json
