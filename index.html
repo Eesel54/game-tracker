@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>Eesel's Ratings</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15/Sortable.min.js"></script>
 <style>
   :root {
     --bg: #14161a;
@@ -194,6 +195,68 @@
   }
   .toast.show { opacity: 1; }
 
+
+  /* ---------- Navigation + filters ---------- */
+  .tabs { display: flex; gap: 4px; margin-left: 8px; }
+  .tabs a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+  .tabs a:hover { color: var(--text); background: var(--panel-2); }
+  .tabs a.on { color: #fff; background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--accent); }
+  header > .stats { margin-top: 8px; }
+  .btn.active { border-color: var(--accent); color: #fff; }
+  .filter-panel { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 12px; padding: 12px; background: var(--panel); border: 1px solid var(--border); border-radius: 10px; }
+  .filter-panel label:not(.check) { min-width: 120px; }
+  .filter-panel input[type=number] { width: 110px; }
+  .filter-panel label.check { padding-bottom: 8px; }
+  .page { padding: 24px; }
+  .small-modal { max-width: 560px; }
+
+  /* ---------- Tier list ---------- */
+  .tl-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+  .tl-toolbar select { min-width: 180px; }
+  .tl-filterinfo { margin: -6px 0 12px; }
+  .tier-board { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
+  .tier-row { display: flex; min-height: 96px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  .tier-row:last-child { border-bottom: 0; }
+  .tier-label { width: 96px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+                font-weight: 700; font-size: 22px; padding: 6px; word-break: break-word; }
+  .tier-drop { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; align-content: flex-start; min-height: 96px; }
+  .tthumb { width: 63px; height: 84px; border-radius: 5px; overflow: hidden; cursor: grab; background: var(--panel-2);
+            border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .tthumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
+  .tthumb span { font-size: 10px; text-align: center; padding: 4px; color: var(--muted); line-height: 1.2; }
+  .tthumb:hover { border-color: var(--muted); }
+  .tghost { opacity: 0.35; }
+  .tier-pool { margin-top: 18px; background: var(--panel); border: 1px dashed var(--border); border-radius: 10px; padding: 10px; }
+  .pool-head { font-weight: 600; margin-bottom: 6px; }
+  .tier-editor { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+  .te-row { display: flex; gap: 8px; align-items: center; }
+  .te-row .te-name { flex: 1; }
+  .te-row input[type=color] { width: 40px; height: 34px; padding: 2px; }
+  .te-row .mp-icon:disabled { opacity: 0.25; cursor: default; }
+  .tf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .tf-grid .full { grid-column: 1 / -1; }
+  .tf-statuses { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 6px; }
+
+  /* ---------- Game of the Year ---------- */
+  .goty-help { margin: 0 0 18px; }
+  .goty-row { margin-bottom: 28px; }
+  .goty-head { display: flex; align-items: center; gap: 14px; margin-bottom: 10px; flex-wrap: wrap; }
+  .goty-year { font-size: 28px; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
+  .goty-fav-name { font-weight: 600; color: var(--accent-2); }
+  .goty-games { display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 8px; }
+  .goty-game { position: relative; width: 130px; flex-shrink: 0; cursor: pointer; padding: 5px; border-radius: 12px;
+               border: 2px solid transparent; transition: transform 0.12s; }
+  .goty-game:hover { transform: translateY(-3px); border-color: var(--border); }
+  .goty-game .cover { width: 100%; }
+  .goty-game:not(.fav) .cover { filter: saturate(0.8) brightness(0.85); }
+  .goty-game:not(.fav):hover .cover { filter: none; }
+  .goty-game.fav { border-color: var(--accent-2); background: rgba(242,193,78,0.08); }
+  .goty-game .crown { position: absolute; top: -10px; left: 50%; transform: translateX(-50%); font-size: 22px; z-index: 1;
+                      filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
+  .goty-game-title { font-weight: 600; font-size: 13px; margin-top: 6px; line-height: 1.25; }
+  .goty-game-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-top: 2px; min-height: 18px; }
+  .goty-open { color: var(--muted); }
+  .goty-open:hover { color: var(--text); }
   /* ---------- IGDB search ---------- */
   .igdb { position: relative; margin-bottom: 18px; }
   .igdb input { width: 100%; }
@@ -252,14 +315,20 @@
 <header id="header" hidden>
   <div class="top-row">
     <h1>Eesel's <span>Ratings</span></h1>
-    <div class="stats" id="stats"></div>
+    <nav class="tabs">
+      <a href="#games" data-page="games">Games</a>
+      <a href="#tiers" data-page="tiers">Tier list</a>
+      <a href="#goty" data-page="goty">Game of the Year</a>
+    </nav>
     <div class="spacer"></div>
-    <button class="btn" id="importBtn" title="Load games from an old backup (games.json + cover images)">Import</button>
+    <button class="btn" id="backupBtn" title="Download a backup of everything (games, DLCs, tier lists, GOTY picks)">Backup</button>
+    <button class="btn" id="importBtn" title="Restore a backup file, or import games from an older version">Restore</button>
     <input type="file" id="importFile" accept=".json,application/json,image/*" multiple hidden>
     <button class="btn" id="logoutBtn">Log out</button>
     <button class="btn primary" id="addBtn">+ Add game</button>
   </div>
-  <div class="controls">
+  <div class="stats" id="stats"></div>
+  <div class="controls" id="gameControls">
     <input type="search" id="search" placeholder="Search title, edition, platform, notes…">
     <select id="filterStatus">
       <option value="">All statuses</option>
@@ -274,6 +343,23 @@
       <option value="year">Release year (new → old)</option>
       <option value="playtime">Playtime (most → least)</option>
     </select>
+    <button class="btn" id="filtersBtn">Filters</button>
+  </div>
+  <div class="filter-panel" id="filterPanel" hidden>
+    <label>Developer <select id="fDeveloper"><option value="">Any</option></select></label>
+    <label>Released from <input type="number" id="fYearFrom" placeholder="e.g. 2015" min="1950" max="2100"></label>
+    <label>to <input type="number" id="fYearTo" placeholder="e.g. 2024" min="1950" max="2100"></label>
+    <label>Rating
+      <select id="fMinRating">
+        <option value="">Any</option>
+        <option value="9">9+</option><option value="8">8+</option><option value="7">7+</option>
+        <option value="6">6+</option><option value="5">5+</option>
+        <option value="unrated">Unrated only</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="fTrophy"> 🏆 only</label>
+    <label class="check"><input type="checkbox" id="fHasDlc"> Has DLC</label>
+    <button class="btn small" id="fClear">Clear filters</button>
   </div>
 </header>
 
@@ -296,6 +382,14 @@
     <p>Click <b>+ Add game</b> to add your first one.</p>
   </div>
 </main>
+
+<section class="page" id="tiersPage" hidden></section>
+<section class="page" id="gotyPage" hidden></section>
+
+<!-- Small general-purpose window (tier editor, filters, GOTY picker) -->
+<div class="overlay" id="miniOverlay">
+  <div class="modal small-modal" id="miniModal"></div>
+</div>
 
 <div class="connect" id="loading"><p class="hint">Loading…</p></div>
 
@@ -459,12 +553,29 @@ function coverHTML(game) {
   return `<div class="cover placeholder">${esc(game.title || "No cover")}</div>`;
 }
 
+let currentPage = "games";
+
 function show(screen) {
   $("loading").hidden = screen !== "loading";
   $("login").hidden = screen !== "login";
   $("header").hidden = screen !== "app";
-  $("main").hidden = screen !== "app";
+  if (screen === "app") showPage();
+  else { $("main").hidden = true; $("tiersPage").hidden = true; $("gotyPage").hidden = true; }
 }
+
+// Pages: #games, #tiers, #goty (the part after # in the address)
+function showPage() {
+  const page = (location.hash || "#games").slice(1);
+  currentPage = ["games", "tiers", "goty"].includes(page) ? page : "games";
+  $("main").hidden = currentPage !== "games";
+  $("tiersPage").hidden = currentPage !== "tiers";
+  $("gotyPage").hidden = currentPage !== "goty";
+  $("gameControls").hidden = currentPage !== "games";
+  if (currentPage !== "games") $("filterPanel").hidden = true;
+  document.querySelectorAll(".tabs a").forEach(a => a.classList.toggle("on", a.dataset.page === currentPage));
+  render();
+}
+window.addEventListener("hashchange", () => { if (user) showPage(); });
 
 /* =========================================================
    Login
@@ -506,6 +617,13 @@ async function loadGames() {
   const dlcRes = await sb.from("dlcs").select("*").order("created_at");
   if (dlcRes.error) console.error("Couldn't load DLCs (did you run update-2.sql?)", dlcRes.error);
   dlcs = dlcRes.data || [];
+  const [tlRes, gotyRes] = await Promise.all([
+    sb.from("tier_lists").select("*").order("created_at"),
+    sb.from("goty_picks").select("*"),
+  ]);
+  if (tlRes.error || gotyRes.error) console.error("Run update-3.sql for tier lists / GOTY", tlRes.error || gotyRes.error);
+  tierLists = tlRes.data || [];
+  gotyPicks = gotyRes.data || [];
   show("app");
   render();
 }
@@ -535,15 +653,56 @@ async function deleteStoredCover(gameId) {
 /* =========================================================
    Rendering the list
    ========================================================= */
+// Checks a game against a set of filters (used by the main page and by tier lists)
+function matchesFilters(g, f) {
+  if (f.statuses && f.statuses.length && !f.statuses.includes(g.status)) return false;
+  if (f.platform && (g.platform || "") !== f.platform) return false;
+  if (f.developer && !developersOf(g).includes(f.developer)) return false;
+  if (f.yearFrom && !(g.year >= Number(f.yearFrom))) return false;
+  if (f.yearTo && !(g.year <= Number(f.yearTo))) return false;
+  if (f.minRating === "unrated" && g.rating !== null && g.rating !== undefined) return false;
+  if (f.minRating && f.minRating !== "unrated" && !(g.rating >= Number(f.minRating))) return false;
+  if (f.trophyOnly && !g.all_achievements) return false;
+  if (f.hasDlc && dlcsOf(g.id).length === 0) return false;
+  return true;
+}
+
+function developersOf(g) {
+  return String(g.developer || "").split(",").map(s => s.trim()).filter(Boolean);
+}
+
+function allDevelopers() {
+  const set = new Set();
+  for (const g of games) for (const d of developersOf(g)) set.add(d);
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
+function mainFilters() {
+  return {
+    statuses: $("filterStatus").value ? [$("filterStatus").value] : [],
+    platform: $("filterPlatform").value,
+    developer: $("fDeveloper").value,
+    yearFrom: $("fYearFrom").value,
+    yearTo: $("fYearTo").value,
+    minRating: $("fMinRating").value,
+    trophyOnly: $("fTrophy").checked,
+    hasDlc: $("fHasDlc").checked,
+  };
+}
+
 function render() {
+  if (currentPage === "tiers") renderTiers();
+  if (currentPage === "goty") renderGoty();
+
   const q = $("search").value.trim().toLowerCase();
-  const st = $("filterStatus").value;
-  const pf = $("filterPlatform").value;
   const sort = $("sortBy").value;
+  const f = mainFilters();
+  const extra = ["developer", "yearFrom", "yearTo", "minRating", "trophyOnly", "hasDlc"].filter(k => f[k]).length;
+  $("filtersBtn").textContent = extra ? `Filters (${extra})` : "Filters";
+  $("filtersBtn").classList.toggle("active", extra > 0);
 
   let list = games.filter(g => {
-    if (st && g.status !== st) return false;
-    if (pf && (g.platform || "") !== pf) return false;
+    if (!matchesFilters(g, f)) return false;
     if (q) {
       const dlcText = dlcsOf(g.id).map(d => d.name + " " + (d.notes || "")).join(" ");
       const hay = [g.title, g.edition, g.developer, g.platform, g.notes, g.pros, g.cons, g.year, dlcText].join(" ").toLowerCase();
@@ -600,6 +759,10 @@ function renderPlatformOptions(extra = []) {
     platforms.map(p => `<option ${p === current ? "selected" : ""}>${esc(p)}</option>`).join("");
   const suggestions = [...new Set([...extra, ...platforms])];
   $("platformList").innerHTML = suggestions.map(p => `<option value="${esc(p)}">`).join("");
+  const devSel = $("fDeveloper");
+  const devNow = devSel.value;
+  devSel.innerHTML = `<option value="">Any</option>` +
+    allDevelopers().map(d => `<option ${d === devNow ? "selected" : ""}>${esc(d)}</option>`).join("");
 }
 
 /* =========================================================
@@ -1206,6 +1369,7 @@ $("importFile").onchange = async e => {
   let incoming;
   try {
     const data = JSON.parse(await jsonFile.text());
+    if (data && data.type === "backup") { await restoreBackup(data); return; }
     incoming = Array.isArray(data) ? data : data.games;
     if (!Array.isArray(incoming)) throw new Error();
   } catch {
@@ -1249,6 +1413,396 @@ $("importFile").onchange = async e => {
 };
 
 /* =========================================================
+   Tier lists
+   ========================================================= */
+const DEFAULT_TIERS = [
+  { name: "S", color: "#ff7f7f" }, { name: "A", color: "#ffbf7f" }, { name: "B", color: "#ffdf7f" },
+  { name: "C", color: "#ffff7f" }, { name: "D", color: "#bfff7f" }, { name: "F", color: "#7fff7f" },
+];
+let tierLists = [];
+let tierSortables = [];
+let tierSaveTimer = null;
+
+function newId() { return crypto.randomUUID(); }
+
+function currentTierList() {
+  let id = null;
+  try { id = localStorage.getItem("tierListId"); } catch { /* ignore */ }
+  return tierLists.find(t => t.id === id) || tierLists[0] || null;
+}
+
+function selectTierList(id) {
+  try { localStorage.setItem("tierListId", id); } catch { /* ignore */ }
+  renderTiers();
+}
+
+async function createTierList(name) {
+  const row = {
+    id: newId(), name,
+    tiers: DEFAULT_TIERS.map(t => ({ id: newId(), ...t })),
+    filters: {}, placements: {},
+  };
+  const { data, error } = await sb.from("tier_lists").insert(row).select().single();
+  if (error) { showError("Couldn't create the tier list (did you run update-3.sql?)", error); return null; }
+  tierLists.push(data);
+  return data;
+}
+
+async function saveTierList(list, fields) {
+  Object.assign(list, fields);
+  const { error } = await sb.from("tier_lists")
+    .update({ ...fields, updated_at: new Date().toISOString() }).eq("id", list.id);
+  if (error) showError("Couldn't save the tier list", error);
+}
+
+function thumbHTML(g) {
+  return `<div class="tthumb" data-id="${esc(g.id)}" title="${esc(g.title)}${g.rating != null ? " · ★ " + g.rating : ""}">
+    ${g.cover ? `<img src="${esc(g.cover)}" alt="" draggable="false">` : `<span>${esc(g.title)}</span>`}
+  </div>`;
+}
+
+function textColorFor(hex) {
+  const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex || "");
+  if (!m) return "#111";
+  const [r, g, b] = [m[1], m[2], m[3]].map(x => parseInt(x, 16));
+  return (r * 299 + g * 587 + b * 114) / 1000 > 140 ? "#111" : "#fff";
+}
+
+async function renderTiers() {
+  const page = $("tiersPage");
+  if (!tierLists.length) {
+    page.innerHTML = `<p class="hint" style="padding:24px">Creating your first tier list…</p>`;
+    if (!renderTiers.creating) {
+      renderTiers.creating = true;
+      const made = await createTierList("My tier list");
+      renderTiers.creating = false;
+      if (made) renderTiers();
+    }
+    return;
+  }
+  const list = currentTierList();
+  const f = list.filters || {};
+  const pool = games.filter(g => matchesFilters(g, f));
+  const poolIds = new Set(pool.map(g => g.id));
+  const byId = Object.fromEntries(games.map(g => [g.id, g]));
+  const placed = new Set();
+
+  const rows = list.tiers.map(t => {
+    const ids = (list.placements[t.id] || []).filter(id => poolIds.has(id) && !placed.has(id));
+    ids.forEach(id => placed.add(id));
+    return `
+      <div class="tier-row">
+        <div class="tier-label" style="background:${esc(t.color)};color:${textColorFor(t.color)}">${esc(t.name)}</div>
+        <div class="tier-drop" data-tier="${esc(t.id)}">${ids.map(id => thumbHTML(byId[id])).join("")}</div>
+      </div>`;
+  }).join("");
+  const unranked = pool.filter(g => !placed.has(g.id));
+  const activeFilters = filterSummary(f);
+
+  page.innerHTML = `
+    <div class="tl-toolbar">
+      <select id="tlSelect">${tierLists.map(t =>
+        `<option value="${esc(t.id)}" ${t.id === list.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
+      <button class="btn small" id="tlNew">+ New list</button>
+      <button class="btn small" id="tlRename">Rename</button>
+      <button class="btn small" id="tlTiers">Edit tiers</button>
+      <button class="btn small ${activeFilters ? "active" : ""}" id="tlFilters">Filters${activeFilters ? " ✓" : ""}</button>
+      <span class="spacer"></span>
+      <button class="btn small" id="tlReset" title="Move every game back to Unranked">Reset</button>
+      <button class="btn small danger" id="tlDelete">Delete list</button>
+    </div>
+    ${activeFilters ? `<div class="hint tl-filterinfo">Showing: ${esc(activeFilters)}</div>` : ""}
+    <div class="tier-board">${rows}</div>
+    <div class="tier-pool">
+      <div class="pool-head">Unranked <span class="hint">(<span id="poolCount">${unranked.length}</span>) – drag games into a tier</span></div>
+      <div class="tier-drop" data-tier="pool">${unranked.map(thumbHTML).join("")}</div>
+    </div>`;
+
+  // Drag & drop (works with mouse and touch)
+  tierSortables.forEach(x => x.destroy());
+  tierSortables = [...page.querySelectorAll(".tier-drop")].map(el => Sortable.create(el, {
+    group: "tiers", animation: 150, ghostClass: "tghost",
+    onEnd: () => queueSavePlacements(list),
+  }));
+
+  page.querySelectorAll(".tthumb").forEach(el => el.addEventListener("click", () => openDetail(el.dataset.id)));
+  $("tlSelect").onchange = e => selectTierList(e.target.value);
+  $("tlNew").onclick = async () => {
+    const name = prompt("Name of the new tier list:", "");
+    if (!name || !name.trim()) return;
+    const made = await createTierList(name.trim());
+    if (made) selectTierList(made.id);
+  };
+  $("tlRename").onclick = async () => {
+    const name = prompt("New name:", list.name);
+    if (!name || !name.trim()) return;
+    await saveTierList(list, { name: name.trim() });
+    renderTiers();
+  };
+  $("tlTiers").onclick = () => openTierEditor(list);
+  $("tlFilters").onclick = () => openTierFilters(list);
+  $("tlReset").onclick = async () => {
+    if (!confirm("Move all games back to Unranked?")) return;
+    await saveTierList(list, { placements: {} });
+    renderTiers();
+  };
+  $("tlDelete").onclick = async () => {
+    if (!confirm(`Delete the tier list "${list.name}"? Your games are not deleted.`)) return;
+    const { error } = await sb.from("tier_lists").delete().eq("id", list.id);
+    if (error) { showError("Couldn't delete", error); return; }
+    tierLists = tierLists.filter(t => t.id !== list.id);
+    renderTiers();
+  };
+}
+
+function queueSavePlacements(list) {
+  const placements = {};
+  // keep placements of games that are hidden by the filters right now
+  for (const [tierId, ids] of Object.entries(list.placements || {})) {
+    placements[tierId] = ids.filter(id => !document.querySelector(`#tiersPage .tthumb[data-id="${CSS.escape(id)}"]`));
+  }
+  document.querySelectorAll("#tiersPage .tier-drop").forEach(drop => {
+    if (drop.dataset.tier === "pool") return;
+    const shown = [...drop.querySelectorAll(".tthumb")].map(el => el.dataset.id);
+    placements[drop.dataset.tier] = [...shown, ...(placements[drop.dataset.tier] || [])];
+  });
+  list.placements = placements;
+  $("poolCount").textContent = document.querySelectorAll('#tiersPage [data-tier="pool"] .tthumb').length;
+  clearTimeout(tierSaveTimer);
+  tierSaveTimer = setTimeout(() => saveTierList(list, { placements }), 400);
+}
+
+function filterSummary(f) {
+  const parts = [];
+  if (f.statuses && f.statuses.length) parts.push(f.statuses.map(statusLabel).join(" / "));
+  if (f.platform) parts.push(f.platform);
+  if (f.developer) parts.push(f.developer);
+  if (f.yearFrom || f.yearTo) parts.push(`${f.yearFrom || "…"}–${f.yearTo || "…"}`);
+  if (f.minRating === "unrated") parts.push("unrated");
+  else if (f.minRating) parts.push(`rating ${f.minRating}+`);
+  if (f.trophyOnly) parts.push("🏆 only");
+  if (f.hasDlc) parts.push("has DLC");
+  return parts.join(", ");
+}
+
+/* ---------- small window helpers ---------- */
+function openMini(html) {
+  $("miniModal").innerHTML = html;
+  $("miniOverlay").classList.add("open");
+}
+function closeMini() { $("miniOverlay").classList.remove("open"); }
+
+/* ---------- tier editor ---------- */
+function openTierEditor(list) {
+  let tiers = list.tiers.map(t => ({ ...t }));
+  const draw = () => {
+    openMini(`
+      <h2>Edit tiers</h2>
+      <div class="tier-editor">
+        ${tiers.map((t, i) => `
+          <div class="te-row" data-i="${i}">
+            <input type="color" class="te-color" value="${esc(t.color)}">
+            <input class="te-name" value="${esc(t.name)}" maxlength="20">
+            <button class="mp-icon te-up" title="Move up" ${i === 0 ? "disabled" : ""}>▲</button>
+            <button class="mp-icon te-down" title="Move down" ${i === tiers.length - 1 ? "disabled" : ""}>▼</button>
+            <button class="mp-icon te-del" title="Remove tier">✕</button>
+          </div>`).join("")}
+      </div>
+      <button class="btn small" id="teAdd">+ Add tier</button>
+      <p class="hint">Games in a removed tier go back to Unranked.</p>
+      <div class="modal-actions">
+        <button class="btn" id="teCancel">Cancel</button>
+        <button class="btn primary" id="teSave">Save</button>
+      </div>`);
+    const box = $("miniModal");
+    box.querySelectorAll(".te-row").forEach(row => {
+      const i = Number(row.dataset.i);
+      row.querySelector(".te-color").oninput = e => { tiers[i].color = e.target.value; };
+      row.querySelector(".te-name").oninput = e => { tiers[i].name = e.target.value; };
+      row.querySelector(".te-up").onclick = () => { [tiers[i - 1], tiers[i]] = [tiers[i], tiers[i - 1]]; draw(); };
+      row.querySelector(".te-down").onclick = () => { [tiers[i + 1], tiers[i]] = [tiers[i], tiers[i + 1]]; draw(); };
+      row.querySelector(".te-del").onclick = () => { tiers.splice(i, 1); draw(); };
+    });
+    $("teAdd").onclick = () => { tiers.push({ id: newId(), name: "New", color: "#9aa0ab" }); draw(); };
+    $("teCancel").onclick = closeMini;
+    $("teSave").onclick = async () => {
+      tiers = tiers.map(t => ({ ...t, name: t.name.trim() || "?" }));
+      const keep = new Set(tiers.map(t => t.id));
+      const placements = {};
+      for (const [id, ids] of Object.entries(list.placements || {})) if (keep.has(id)) placements[id] = ids;
+      await saveTierList(list, { tiers, placements });
+      closeMini();
+      renderTiers();
+    };
+  };
+  draw();
+}
+
+/* ---------- tier list filters ---------- */
+function openTierFilters(list) {
+  const f = list.filters || {};
+  const platforms = [...new Set(games.map(g => g.platform).filter(Boolean))].sort();
+  openMini(`
+    <h2>Which games are in "${esc(list.name)}"?</h2>
+    <div class="tf-grid">
+      <div class="full">
+        <div class="hint">Status (none ticked = all)</div>
+        <div class="tf-statuses">
+          ${STATUSES.map(s => `<label class="check"><input type="checkbox" class="tf-status" value="${s.value}"
+            ${(f.statuses || []).includes(s.value) ? "checked" : ""}> ${s.label}</label>`).join("")}
+        </div>
+      </div>
+      <label>Platform
+        <select id="tfPlatform"><option value="">Any</option>
+          ${platforms.map(p => `<option ${p === f.platform ? "selected" : ""}>${esc(p)}</option>`).join("")}</select>
+      </label>
+      <label>Developer
+        <select id="tfDeveloper"><option value="">Any</option>
+          ${allDevelopers().map(d => `<option ${d === f.developer ? "selected" : ""}>${esc(d)}</option>`).join("")}</select>
+      </label>
+      <label>Released from <input type="number" id="tfYearFrom" value="${esc(f.yearFrom || "")}"></label>
+      <label>to <input type="number" id="tfYearTo" value="${esc(f.yearTo || "")}"></label>
+      <label>Rating
+        <select id="tfMinRating">
+          ${[["", "Any"], ["9", "9+"], ["8", "8+"], ["7", "7+"], ["6", "6+"], ["5", "5+"], ["unrated", "Unrated only"]]
+            .map(([v, l]) => `<option value="${v}" ${String(f.minRating || "") === v ? "selected" : ""}>${l}</option>`).join("")}
+        </select>
+      </label>
+      <label class="check"><input type="checkbox" id="tfTrophy" ${f.trophyOnly ? "checked" : ""}> 🏆 only</label>
+    </div>
+    <p class="hint">Games that don't match are hidden, but keep their place if you change the filters back.</p>
+    <div class="modal-actions">
+      <button class="btn left" id="tfClear">Clear</button>
+      <button class="btn" id="tfCancel">Cancel</button>
+      <button class="btn primary" id="tfSave">Save</button>
+    </div>`);
+  $("tfCancel").onclick = closeMini;
+  $("tfClear").onclick = async () => { await saveTierList(list, { filters: {} }); closeMini(); renderTiers(); };
+  $("tfSave").onclick = async () => {
+    const filters = {
+      statuses: [...document.querySelectorAll(".tf-status:checked")].map(c => c.value),
+      platform: $("tfPlatform").value,
+      developer: $("tfDeveloper").value,
+      yearFrom: $("tfYearFrom").value,
+      yearTo: $("tfYearTo").value,
+      minRating: $("tfMinRating").value,
+      trophyOnly: $("tfTrophy").checked,
+    };
+    await saveTierList(list, { filters });
+    closeMini();
+    renderTiers();
+  };
+}
+
+/* =========================================================
+   Game of the Year
+   ========================================================= */
+let gotyPicks = []; // [{ year, game_id }]
+
+function renderGoty() {
+  // "Played" = everything except Backlog
+  const played = games.filter(g => g.year && g.status !== "backlog");
+  const years = [...new Set(played.map(g => g.year))].sort((a, b) => b - a);
+  if (!years.length) {
+    $("gotyPage").innerHTML = `<div class="empty">Games you've played (anything except Backlog) with a release year show up here.</div>`;
+    return;
+  }
+  $("gotyPage").innerHTML = `
+    <p class="hint goty-help">Click a game to make it your favourite of that year. Click it again to remove the pick.</p>
+    ${years.map(y => {
+      const pick = gotyPicks.find(p => p.year === y);
+      const list = played.filter(g => g.year === y)
+        .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+      const fav = pick && list.find(g => g.id === pick.game_id);
+      if (fav) list.splice(list.indexOf(fav), 1), list.unshift(fav); // favourite first
+      return `
+        <section class="goty-row" data-year="${y}">
+          <div class="goty-head">
+            <span class="goty-year">${y}</span>
+            ${fav ? `<span class="goty-fav-name">👑 ${esc(fav.title)}</span>
+                     <button class="btn small goty-play" data-id="${esc(fav.id)}">▶ Theme</button>`
+                  : `<span class="hint">No favourite picked yet</span>`}
+          </div>
+          <div class="goty-games">
+            ${list.map(g => `
+              <div class="goty-game ${fav && fav.id === g.id ? "fav" : ""}" data-id="${esc(g.id)}"
+                   title="${fav && fav.id === g.id ? "Your favourite – click to remove" : "Make this your favourite of " + y}">
+                ${fav && fav.id === g.id ? `<span class="crown">👑</span>` : ""}
+                ${coverHTML(g)}
+                <div class="goty-game-title">${esc(g.title)}</div>
+                <div class="goty-game-meta">
+                  <span class="stars">${scoreText(g.rating)}</span>
+                  <button class="mp-icon goty-open" title="Open game">↗</button>
+                </div>
+              </div>`).join("")}
+          </div>
+        </section>`;
+    }).join("")}`;
+
+  const page = $("gotyPage");
+  page.querySelectorAll(".goty-game").forEach(el => el.onclick = e => {
+    if (e.target.closest(".goty-open")) { openDetail(el.dataset.id); return; }
+    toggleGotyPick(Number(el.closest(".goty-row").dataset.year), el.dataset.id);
+  });
+  page.querySelectorAll(".goty-play").forEach(el => el.onclick = () => {
+    openDetail(el.dataset.id);
+    $("themeBtn").click();
+  });
+}
+
+async function toggleGotyPick(year, gameId) {
+  const current = gotyPicks.find(p => p.year === year);
+  if (current && current.game_id === gameId) {
+    const { error } = await sb.from("goty_picks").delete().eq("year", year);
+    if (error) { showError("Couldn't remove", error); return; }
+    gotyPicks = gotyPicks.filter(p => p.year !== year);
+  } else {
+    const row = { user_id: user.id, year, game_id: gameId };
+    const { error } = await sb.from("goty_picks").upsert(row);
+    if (error) { showError("Couldn't save (did you run update-3.sql?)", error); return; }
+    gotyPicks = gotyPicks.filter(p => p.year !== year).concat(row);
+  }
+  renderGoty();
+}
+
+/* =========================================================
+   Backup (download everything as one file)
+   ========================================================= */
+$("backupBtn").onclick = () => {
+  const strip = rows => rows.map(({ user_id, ...rest }) => rest);
+  const data = {
+    app: "eesels-ratings", type: "backup", version: 3, exportedAt: new Date().toISOString(),
+    games: strip(games), dlcs: strip(dlcs), tierLists: strip(tierLists), goty: strip(gotyPicks),
+  };
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `eesels-ratings-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  toast(`Backup downloaded (${games.length} games)`);
+};
+
+async function restoreBackup(data) {
+  const strip = rows => (rows || []).map(r => ({ ...r, user_id: user.id }));
+  const msg = `Restore this backup from ${String(data.exportedAt || "").slice(0, 10)}?\n\n` +
+    `${(data.games || []).length} games, ${(data.dlcs || []).length} DLCs, ${(data.tierLists || []).length} tier lists.\n` +
+    `Items in the backup are added back or overwritten. Nothing else is deleted.`;
+  if (!confirm(msg)) return;
+  const steps = [["games", data.games], ["dlcs", data.dlcs], ["tier_lists", data.tierLists], ["goty_picks", data.goty]];
+  for (const [table, rows] of steps) {
+    if (!rows || !rows.length) continue;
+    const { error } = await sb.from(table).upsert(strip(rows));
+    if (error) { showError(`Restore failed at "${table}"`, error); return; }
+  }
+  await loadGames();
+  toast("Backup restored");
+}
+
+/* ---------- small window: close by clicking outside ---------- */
+$("miniOverlay").addEventListener("mousedown", e => { if (e.target === $("miniOverlay")) closeMini(); });
+
+/* =========================================================
    Wiring
    ========================================================= */
 $("filterStatus").innerHTML += STATUSES.map(s => `<option value="${s.value}">${s.label}</option>`).join("");
@@ -1258,7 +1812,15 @@ $("addBtn").onclick = () => openEdit();
 $("cancelBtn").onclick = closeEdit;
 $("f_rating").oninput = updateRatingPreview;
 $("f_unrated").onchange = updateRatingPreview;
-["search", "filterStatus", "filterPlatform", "sortBy"].forEach(id => $(id).addEventListener("input", render));
+["search", "filterStatus", "filterPlatform", "sortBy", "fDeveloper", "fYearFrom", "fYearTo", "fMinRating", "fTrophy", "fHasDlc"]
+  .forEach(id => $(id).addEventListener("input", render));
+$("filtersBtn").onclick = () => { $("filterPanel").hidden = !$("filterPanel").hidden; };
+$("fClear").onclick = () => {
+  for (const id of ["fDeveloper", "fYearFrom", "fYearTo", "fMinRating"]) $(id).value = "";
+  $("fTrophy").checked = false;
+  $("fHasDlc").checked = false;
+  render();
+};
 
 $("grid").addEventListener("click", e => {
   const card = e.target.closest(".card");
@@ -1268,7 +1830,7 @@ $("grid").addEventListener("click", e => {
 $("editOverlay").addEventListener("mousedown", e => { if (e.target === $("editOverlay")) closeEdit(); });
 $("detailOverlay").addEventListener("mousedown", e => { if (e.target === $("detailOverlay")) closeDetail(); });
 document.addEventListener("keydown", e => {
-  if (e.key === "Escape") { closeEdit(); closeDetail(); }
+  if (e.key === "Escape") { closeMini(); closeEdit(); closeDetail(); }
   const detailOpen = $("detailOverlay").classList.contains("open");
   const typing = ["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName) && e.target.type !== "range";
   if (detailOpen && !typing && ytPlayer) {
