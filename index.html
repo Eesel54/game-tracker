@@ -107,7 +107,8 @@
   .badge.backlog { color: var(--muted); }
   .badge.playing { color: var(--good); border-color: rgba(92,201,138,0.4); }
   .badge.completed { color: var(--accent-2); border-color: rgba(242,193,78,0.5); }
-  .badge.shelved { color: #7fb3ff; border-color: rgba(127,179,255,0.4); }
+  .badge.shelved { color: #ff9f43; border-color: rgba(255,159,67,0.45); }
+  .badge.played { color: #7fb3ff; border-color: rgba(127,179,255,0.4); }
   .badge.dropped { color: var(--bad); border-color: rgba(232,106,93,0.4); }
 
   .empty { text-align: center; color: var(--muted); padding: 80px 20px; }
@@ -209,6 +210,16 @@
   .filter-panel label.check { padding-bottom: 8px; }
   .page { padding: 24px; }
   .small-modal { max-width: 560px; }
+  .small-modal.wide-modal { max-width: 960px; }
+  .imp-list { max-height: 62vh; overflow-y: auto; display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+  .imp-row { display: grid; grid-template-columns: auto 1fr auto 1.2fr auto; gap: 10px; align-items: center;
+             background: var(--panel-2); border-radius: 8px; padding: 8px 10px; }
+  .imp-row.off { opacity: 0.45; }
+  .imp-title { font-weight: 600; font-size: 14px; }
+  .imp-arrow { color: var(--muted); }
+  .imp-match { display: flex; gap: 10px; align-items: center; min-width: 0; }
+  .imp-match img, .imp-match .igdb-noimg { width: 34px; height: 45px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
+  .imp-picker { grid-column: 1 / -1; background: var(--panel); border-radius: 8px; padding: 8px; max-height: 300px; overflow-y: auto; }
 
   /* ---------- Tier list ---------- */
   .tl-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
@@ -322,7 +333,7 @@
     </nav>
     <div class="spacer"></div>
     <button class="btn" id="backupBtn" title="Download a backup of everything (games, DLCs, tier lists, GOTY picks)">Backup</button>
-    <button class="btn" id="importBtn" title="Restore a backup file, or import games from an older version">Restore</button>
+    <button class="btn" id="importBtn" title="Restore a backup, or import a list of games">Import</button>
     <input type="file" id="importFile" accept=".json,application/json,image/*" multiple hidden>
     <button class="btn" id="logoutBtn">Log out</button>
     <button class="btn primary" id="addBtn">+ Add game</button>
@@ -487,6 +498,7 @@ const STATUSES = [
   { value: "completed", label: "Completed" },
   { value: "dropped",   label: "Dropped" },
   { value: "shelved",   label: "Shelved" },
+  { value: "played",    label: "Played" },
 ];
 const COVER_MAX_WIDTH = 480;   // uploaded images are shrunk to this width
 const COVER_BUCKET = "covers"; // Supabase Storage bucket for uploaded covers
@@ -1370,6 +1382,7 @@ $("importFile").onchange = async e => {
   try {
     const data = JSON.parse(await jsonFile.text());
     if (data && data.type === "backup") { await restoreBackup(data); return; }
+    if (data && data.type === "games-import") { await openImportReview(data.games); return; }
     incoming = Array.isArray(data) ? data : data.games;
     if (!Array.isArray(incoming)) throw new Error();
   } catch {
@@ -1797,6 +1810,191 @@ async function restoreBackup(data) {
   }
   await loadGames();
   toast("Backup restored");
+}
+
+/* =========================================================
+   Import a list of games (my-games-import.json)
+   Every game is matched to IGDB first, so it gets a cover, year and developer.
+   You can check and fix the matches before anything is saved.
+   ========================================================= */
+function normTitle(s) {
+  return String(s || "").toLowerCase().replace(/&/g, "and").replace(/[^a-z0-9]/g, "");
+}
+
+function bestMatch(item, results) {
+  let best = null, bestScore = -Infinity;
+  results.forEach((r, i) => {
+    let score = -i * 0.3; // IGDB's own order as tie-breaker
+    const a = normTitle(item.search || item.title), b = normTitle(r.title);
+    if (a === b) score += 5;
+    else if (b.startsWith(a) || a.startsWith(b)) score += 2;
+    if (item.year && r.year === item.year) score += 3;
+    else if (item.year && r.year && Math.abs(r.year - item.year) <= 1) score += 1;
+    if (!r.cover) score -= 1;
+    if (score > bestScore) { bestScore = score; best = r; }
+  });
+  return best;
+}
+
+async function igdbSearch(query) {
+  const { data, error } = await sb.functions.invoke("igdb", { body: { query } });
+  if (error || !Array.isArray(data)) throw error || new Error("IGDB search failed");
+  return data;
+}
+
+async function openImportReview(items) {
+  const existing = new Set(games.map(g => normTitle(g.title)));
+  const rows = items.map(item => ({
+    item, results: [], match: null, state: "waiting",
+    include: !existing.has(normTitle(item.title)),
+    duplicate: existing.has(normTitle(item.title)),
+  }));
+
+  $("miniModal").classList.add("wide-modal");
+  openMini(`
+    <h2>Import ${rows.length} games</h2>
+    <p class="hint" id="impStatus">Finding each game on IGDB…</p>
+    <div class="imp-list" id="impList"></div>
+    <div class="modal-actions">
+      <button class="btn" id="impCancel">Cancel</button>
+      <button class="btn primary" id="impGo" disabled>Import</button>
+    </div>`);
+
+  const draw = () => {
+    $("impList").innerHTML = rows.map((r, i) => {
+      const it = r.item, m = r.match;
+      const meta = [statusLabel(it.status), it.rating != null ? "★ " + it.rating : "", it.dlcs.length ? it.dlcs.length + " DLC" : ""]
+        .filter(Boolean).join(" · ");
+      return `
+        <div class="imp-row ${r.include ? "" : "off"}" data-i="${i}">
+          <input type="checkbox" class="imp-inc" ${r.include ? "checked" : ""} title="Import this game">
+          <div class="imp-yours">
+            <div class="imp-title">${esc(it.title)}</div>
+            <div class="hint">${esc(meta)}${r.duplicate ? ` · <span style="color:var(--accent-2)">already in your library</span>` : ""}</div>
+          </div>
+          <div class="imp-arrow">→</div>
+          <div class="imp-match">
+            ${r.state === "waiting" ? `<span class="hint">waiting…</span>`
+              : r.state === "error" ? `<span class="hint" style="color:var(--bad)">IGDB search failed</span>`
+              : m ? `${m.cover ? `<img src="${esc(m.cover)}" alt="">` : `<div class="igdb-noimg"></div>`}
+                     <div><div class="imp-title">${esc(m.title)}</div><div class="hint">${m.year || "?"}${m.developer ? " · " + esc(m.developer) : ""}</div></div>`
+              : `<span class="hint">No IGDB match (no cover)</span>`}
+          </div>
+          <button class="btn small imp-change" ${r.state === "waiting" ? "disabled" : ""}>Change</button>
+          <div class="imp-picker" hidden></div>
+        </div>`;
+    }).join("");
+
+    $("impList").querySelectorAll(".imp-row").forEach(el => {
+      const r = rows[Number(el.dataset.i)];
+      el.querySelector(".imp-inc").onchange = e => { r.include = e.target.checked; el.classList.toggle("off", !r.include); updateGo(); };
+      el.querySelector(".imp-change").onclick = () => openPicker(el, r);
+    });
+    updateGo();
+  };
+
+  const openPicker = (el, r) => {
+    const box = el.querySelector(".imp-picker");
+    if (!box.hidden) { box.hidden = true; return; }
+    box.hidden = false;
+    const list = results => results.map((x, j) => `
+      <div class="igdb-item imp-opt" data-j="${j}">
+        ${x.cover ? `<img src="${esc(x.cover)}" alt="">` : `<div class="igdb-noimg"></div>`}
+        <div><div class="igdb-title">${esc(x.title)} ${x.year ? `<span class="hint">(${x.year})</span>` : ""}</div>
+             <div class="hint">${esc(x.platforms.join(", "))}</div></div>
+      </div>`).join("");
+    const fill = results => {
+      box.innerHTML = `
+        <div class="row" style="margin-bottom:6px">
+          <input class="imp-q" value="${esc(r.item.search || r.item.title)}" style="flex:1">
+          <button class="btn small imp-search">Search</button>
+          <button class="btn small imp-none">No match</button>
+        </div>
+        ${list(results) || `<div class="hint">No results</div>`}`;
+      box.querySelectorAll(".imp-opt").forEach(o => o.onclick = () => {
+        r.match = results[Number(o.dataset.j)]; r.results = results; draw();
+      });
+      box.querySelector(".imp-none").onclick = () => { r.match = null; draw(); };
+      const doSearch = async () => {
+        box.querySelector(".imp-search").textContent = "…";
+        try { fill(await igdbSearch(box.querySelector(".imp-q").value.trim())); }
+        catch { toast("IGDB search failed"); }
+      };
+      box.querySelector(".imp-search").onclick = doSearch;
+      box.querySelector(".imp-q").onkeydown = e => { if (e.key === "Enter") doSearch(); };
+    };
+    fill(r.results);
+  };
+
+  const updateGo = () => {
+    const n = rows.filter(r => r.include).length;
+    const busy = rows.some(r => r.state === "waiting");
+    $("impGo").disabled = busy || n === 0;
+    $("impGo").textContent = `Import ${n} game${n === 1 ? "" : "s"}`;
+  };
+
+  let cancelled = false;
+  $("impCancel").onclick = () => { cancelled = true; closeImport(); };
+  draw();
+
+  // Match one game at a time (IGDB allows only a few requests per second)
+  let done = 0;
+  for (const r of rows) {
+    if (cancelled) return;
+    try {
+      r.results = await igdbSearch(r.item.search || r.item.title);
+      r.match = bestMatch(r.item, r.results);
+      r.state = "done";
+    } catch (err) {
+      console.error(err);
+      r.state = "error";
+    }
+    done++;
+    $("impStatus").textContent = done < rows.length
+      ? `Finding each game on IGDB… ${done}/${rows.length}`
+      : "Check the matches (cover, year), fix any wrong ones with Change, then import.";
+    draw();
+  }
+
+  $("impGo").onclick = async () => {
+    $("impGo").disabled = true;
+    const chosen = rows.filter(r => r.include);
+    let count = 0;
+    for (const r of chosen) {
+      const it = r.item, m = r.match;
+      $("impGo").textContent = `Importing ${++count}/${chosen.length}…`;
+      const row = {
+        id: crypto.randomUUID(),
+        title: it.title,
+        edition: it.edition || null,
+        developer: (m && m.developer) || null,
+        platform: it.platform || null,
+        year: (m && m.year) || it.year || null,
+        status: it.status,
+        playtime: it.playtime ?? null,
+        rating: it.rating ?? null,
+        all_achievements: !!it.all_achievements,
+        pros: it.pros || null, cons: it.cons || null, notes: it.notes || null,
+        cover: (m && m.cover) || null,
+        igdb_id: (m && m.igdbId) || null,
+      };
+      const { error } = await sb.from("games").insert(row);
+      if (error) { showError(`Couldn't import "${it.title}"`, error); continue; }
+      if (it.dlcs && it.dlcs.length) {
+        const dlcRows = it.dlcs.map(d => ({ game_id: row.id, name: d.name, done: d.done !== false, notes: d.notes || null }));
+        const res = await sb.from("dlcs").insert(dlcRows);
+        if (res.error) showError(`Couldn't import DLCs of "${it.title}"`, res.error);
+      }
+    }
+    closeImport();
+    await loadGames();
+    toast(`Imported ${chosen.length} games`);
+  };
+}
+
+function closeImport() {
+  closeMini();
+  $("miniModal").classList.remove("wide-modal");
 }
 
 /* ---------- small window: close by clicking outside ---------- */
