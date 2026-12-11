@@ -158,6 +158,27 @@
   .pc .cons h3 { color: var(--bad); }
   .pc ul { margin: 0; padding-left: 18px; }
   .pc li { margin: 3px 0; }
+  .dlc-section { margin-top: 20px; border-top: 1px solid var(--border); padding-top: 14px; }
+  .dlc-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 10px; }
+  .dlc-head h3 { margin: 0; font-size: 14px; }
+  .btn.small { padding: 4px 10px; font-size: 13px; }
+  .dlc { display: flex; gap: 10px; align-items: flex-start; background: var(--panel-2); border-radius: 8px; padding: 10px 12px; margin-bottom: 8px; }
+  .dlc-check { padding-top: 2px; }
+  .dlc-body { flex: 1; min-width: 0; }
+  .dlc-name { font-weight: 600; }
+  .dlc:not(.done) .dlc-name { color: var(--muted); }
+  .dlc ul { margin: 6px 0 0; padding-left: 18px; }
+  .dlc li { margin: 2px 0; }
+  .dlc-actions { display: flex; gap: 6px; opacity: 0.5; }
+  .dlc:hover .dlc-actions { opacity: 1; }
+  .dlc-actions .mp-icon { color: var(--muted); }
+  .dlc-actions .mp-icon:hover { color: var(--text); }
+  .dlc-form { display: flex; flex-direction: column; gap: 8px; background: var(--panel-2); border-radius: 8px; padding: 12px; margin-bottom: 10px; }
+  .dlc-form input:not([type=checkbox]), .dlc-form textarea { background: var(--panel); }
+  .dlc-form-actions { display: flex; align-items: center; gap: 8px; }
+  .dlc-suggest { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip { background: var(--panel); border: 1px solid var(--border); border-radius: 99px; padding: 4px 10px; font-size: 13px; cursor: pointer; }
+  .chip:hover, .chip.on { border-color: var(--accent); }
   .notes { white-space: pre-wrap; background: var(--panel-2); border-radius: 8px; padding: 12px; margin-top: 14px; line-height: 1.5; }
 
   .connect { display: flex; justify-content: center; padding: 80px 20px; }
@@ -383,6 +404,7 @@ const sb = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
    ========================================================= */
 let user = null;
 let games = [];
+let dlcs = [];   // DLCs of all games (each has game_id)
 let editingId = null;
 let currentCover = "";   // URL, or "data:..." for a newly uploaded image
 let currentIgdbId = null;
@@ -481,8 +503,15 @@ async function loadGames() {
   const { data, error } = await sb.from("games").select("*").order("created_at", { ascending: false });
   if (error) { showError("Couldn't load your games", error); return; }
   games = data;
+  const dlcRes = await sb.from("dlcs").select("*").order("created_at");
+  if (dlcRes.error) console.error("Couldn't load DLCs (did you run update-2.sql?)", dlcRes.error);
+  dlcs = dlcRes.data || [];
   show("app");
   render();
+}
+
+function dlcsOf(gameId) {
+  return dlcs.filter(d => d.game_id === gameId);
 }
 
 // Uploads a "data:..." image to Storage and returns its public URL
@@ -516,7 +545,8 @@ function render() {
     if (st && g.status !== st) return false;
     if (pf && (g.platform || "") !== pf) return false;
     if (q) {
-      const hay = [g.title, g.edition, g.developer, g.platform, g.notes, g.pros, g.cons, g.year].join(" ").toLowerCase();
+      const dlcText = dlcsOf(g.id).map(d => d.name + " " + (d.notes || "")).join(" ");
+      const hay = [g.title, g.edition, g.developer, g.platform, g.notes, g.pros, g.cons, g.year, dlcText].join(" ").toLowerCase();
       if (!hay.includes(q)) return false;
     }
     return true;
@@ -624,6 +654,14 @@ function openDetail(id) {
           <div class="cons"><h3>Cons</h3>${cons.length ? `<ul>${cons.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : `<span class="hint">–</span>`}</div>
         </div>` : ""}
         ${g.notes ? `<div class="notes">${esc(g.notes)}</div>` : ""}
+        <div class="dlc-section">
+          <div class="dlc-head">
+            <h3>DLC</h3>
+            <button class="btn small" id="addDlcBtn">+ Add DLC</button>
+          </div>
+          <div id="dlcForm"></div>
+          <div id="dlcList"></div>
+        </div>
       </div>
     </div>
     <div class="modal-actions">
@@ -647,12 +685,15 @@ function openDetail(id) {
   $("themeChange").onclick = e => { e.preventDefault(); changeTheme(g); };
   $("closeDetailBtn").onclick = closeDetail;
   $("editBtn").onclick = () => { closeDetail(); openEdit(id); };
+  renderDlcs(g);
+  $("addDlcBtn").onclick = () => openDlcForm(g);
   $("deleteBtn").onclick = async () => {
     if (!confirm(`Delete "${g.title}"? This can't be undone.`)) return;
     const { error } = await sb.from("games").delete().eq("id", id);
     if (error) { showError("Couldn't delete", error); return; }
     if (isOwnStoredCover(g.cover)) await deleteStoredCover(id);
     games = games.filter(x => x.id !== id);
+    dlcs = dlcs.filter(d => d.game_id !== id); // the database deletes them together with the game
     closeDetail();
     render();
     toast("Game deleted");
@@ -664,6 +705,106 @@ function closeDetail() {
   stopTheme();
   $("detailOverlay").classList.remove("open");
   $("detailContent").innerHTML = "";
+}
+
+/* ---------- DLCs (shown only on the game's page) ---------- */
+function renderDlcs(g) {
+  const list = dlcsOf(g.id);
+  $("dlcList").innerHTML = list.length ? list.map(d => `
+    <div class="dlc ${d.done ? "done" : ""}" data-id="${esc(d.id)}">
+      <label class="dlc-check" title="Done">
+        <input type="checkbox" class="dlc-done" ${d.done ? "checked" : ""}>
+      </label>
+      <div class="dlc-body">
+        <div class="dlc-name">${esc(d.name)}</div>
+        ${lines(d.notes).length ? `<ul>${lines(d.notes).map(n => `<li>${esc(n)}</li>`).join("")}</ul>` : ""}
+      </div>
+      <div class="dlc-actions">
+        <button class="mp-icon dlc-edit" title="Edit">✎</button>
+        <button class="mp-icon dlc-del" title="Delete">✕</button>
+      </div>
+    </div>`).join("") : `<div class="hint">No DLC added.</div>`;
+
+  for (const row of $("dlcList").querySelectorAll(".dlc")) {
+    const d = dlcs.find(x => x.id === row.dataset.id);
+    row.querySelector(".dlc-done").onchange = async e => {
+      const { error } = await sb.from("dlcs").update({ done: e.target.checked }).eq("id", d.id);
+      if (error) { showError("Couldn't save", error); e.target.checked = !e.target.checked; return; }
+      d.done = e.target.checked;
+      row.classList.toggle("done", d.done);
+    };
+    row.querySelector(".dlc-edit").onclick = () => openDlcForm(g, d);
+    row.querySelector(".dlc-del").onclick = async () => {
+      if (!confirm(`Delete DLC "${d.name}"?`)) return;
+      const { error } = await sb.from("dlcs").delete().eq("id", d.id);
+      if (error) { showError("Couldn't delete", error); return; }
+      dlcs = dlcs.filter(x => x.id !== d.id);
+      renderDlcs(g);
+    };
+  }
+}
+
+function openDlcForm(g, d = null) {
+  $("addDlcBtn").hidden = true;
+  $("dlcForm").innerHTML = `
+    <div class="dlc-form">
+      ${!d && g.igdb_id ? `<div class="dlc-suggest" id="dlcSuggest"><span class="hint">Loading DLC list from IGDB…</span></div>` : ""}
+      <input id="dlcName" placeholder="DLC name, e.g. Separate Ways" value="${esc(d ? d.name : "")}">
+      <textarea id="dlcNotes" placeholder="Notes (one point per line)">${esc(d ? d.notes || "" : "")}</textarea>
+      <div class="dlc-form-actions">
+        <label class="check"><input type="checkbox" id="dlcDone" ${!d || d.done ? "checked" : ""}> Done</label>
+        <span class="spacer"></span>
+        <button class="btn small" id="dlcCancel">Cancel</button>
+        <button class="btn small primary" id="dlcSave">Save</button>
+      </div>
+    </div>`;
+  let pickedIgdbId = d ? d.igdb_id : null;
+
+  const close = () => { $("dlcForm").innerHTML = ""; $("addDlcBtn").hidden = false; };
+  $("dlcCancel").onclick = close;
+  $("dlcSave").onclick = async () => {
+    const name = $("dlcName").value.trim();
+    if (!name) { $("dlcName").focus(); return; }
+    const row = {
+      id: d ? d.id : crypto.randomUUID(),
+      game_id: g.id,
+      name,
+      notes: $("dlcNotes").value.trim() || null,
+      done: $("dlcDone").checked,
+      igdb_id: pickedIgdbId,
+    };
+    const { data, error } = await sb.from("dlcs").upsert(row).select().single();
+    if (error) { showError("Couldn't save the DLC", error); return; }
+    if (d) dlcs = dlcs.map(x => x.id === d.id ? data : x); else dlcs.push(data);
+    close();
+    renderDlcs(g);
+  };
+  $("dlcName").oninput = () => { pickedIgdbId = null; };
+  setTimeout(() => $("dlcName").focus(), 50);
+
+  // Suggestions from IGDB (story DLC + expansions only)
+  if (!d && g.igdb_id) {
+    sb.functions.invoke("igdb", { body: { action: "dlcs", igdbId: g.igdb_id } }).then(({ data, error }) => {
+      const box = $("dlcSuggest");
+      if (!box) return;
+      if (error || !Array.isArray(data)) { console.error(error || data); box.remove(); return; }
+      const have = dlcsOf(g.id).map(x => x.name.toLowerCase());
+      const fresh = data.filter(x => !have.includes(x.name.toLowerCase()));
+      if (!fresh.length) {
+        box.innerHTML = `<span class="hint">${data.length ? "All IGDB DLCs are already added." : "IGDB has no story DLC for this game – type it in below."}</span>`;
+        return;
+      }
+      box.innerHTML = `<span class="hint">From IGDB:</span>` + fresh.map((x, i) =>
+        `<button class="chip" data-i="${i}">${esc(x.name)}${x.kind === "Expansion" ? ` <span class="hint">· expansion</span>` : ""}</button>`).join("");
+      box.querySelectorAll(".chip").forEach(btn => btn.onclick = () => {
+        const x = fresh[Number(btn.dataset.i)];
+        $("dlcName").value = x.name;
+        pickedIgdbId = x.igdbId;
+        box.querySelectorAll(".chip").forEach(c => c.classList.toggle("on", c === btn));
+        $("dlcNotes").focus();
+      });
+    });
+  }
 }
 
 /* ---------- Theme music (YouTube, played in a hidden player) ---------- */

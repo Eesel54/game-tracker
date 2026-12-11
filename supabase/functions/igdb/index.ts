@@ -129,11 +129,39 @@ async function findTheme(title: string, year: number | null, igdbId: number | nu
   return { videoId: best.id.videoId, videoTitle: best.snippet.title, query: q };
 }
 
+/* ---------- DLC list for a game (story DLC + expansions, no cosmetics) ---------- */
+const NOT_STORY = /\b(pack|costume|skin|outfit|weapon|soundtrack|ost|artbook|art book|bundle|bonus|deluxe|season pass|currency|booster|kit|cosmetic|upgrade|pre-?order|treasure|ticket|avatar|theme|wallpaper|mode|filter|bgm|edition|starter)\b/i;
+
+async function findDlcs(igdbId: number) {
+  const res = await fetch("https://api.igdb.com/v4/games", {
+    method: "POST",
+    headers: { "Client-ID": CLIENT_ID, "Authorization": `Bearer ${await getToken()}` },
+    body: `fields dlcs.name, expansions.name, standalone_expansions.name; where id = ${Number(igdbId)};`,
+  });
+  if (!res.ok) throw new Error(`IGDB error ${res.status}: ${await res.text()}`);
+  const [g] = await res.json();
+  if (!g) return [];
+  // deno-lint-ignore no-explicit-any
+  const pick = (list: any[] | undefined, kind: string) =>
+    (list ?? []).map((x) => ({ igdbId: x.id, name: x.name, kind }));
+  const all = [
+    ...pick(g.expansions, "Expansion"),
+    ...pick(g.standalone_expansions, "Expansion"),
+    ...pick(g.dlcs, "DLC").filter((x) => !NOT_STORY.test(x.name)),
+  ];
+  // remove duplicates by name
+  const seen = new Set<string>();
+  return all.filter((x) => !seen.has(x.name) && seen.add(x.name));
+}
+
 /* ---------- Request handler ---------- */
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
     const body = await req.json();
+    if (body.action === "dlcs") {
+      return json(await findDlcs(Number(body.igdbId)));
+    }
     if (body.action === "theme") {
       return json(await findTheme(String(body.title ?? ""), body.year ?? null, body.igdbId ?? null));
     }
