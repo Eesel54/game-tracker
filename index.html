@@ -217,6 +217,9 @@
   .imp-row.off { opacity: 0.45; }
   .imp-title { font-weight: 600; font-size: 14px; }
   .imp-arrow { color: var(--muted); }
+  .upd-row { background: var(--panel-2); border-radius: 8px; padding: 8px 12px; }
+  .upd-old { color: var(--muted); text-decoration: line-through; font-size: 13px; margin-top: 4px; white-space: pre-wrap; }
+  .upd-new { margin-top: 4px; font-size: 14px; }
   .imp-match { display: flex; gap: 10px; align-items: center; min-width: 0; }
   .imp-match img, .imp-match .igdb-noimg { width: 34px; height: 45px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
   .imp-picker { grid-column: 1 / -1; background: var(--panel); border-radius: 8px; padding: 8px; max-height: 300px; overflow-y: auto; }
@@ -1383,6 +1386,7 @@ $("importFile").onchange = async e => {
     const data = JSON.parse(await jsonFile.text());
     if (data && data.type === "backup") { await restoreBackup(data); return; }
     if (data && data.type === "games-import") { await openImportReview(data.games); return; }
+    if (data && data.type === "games-update") { openUpdateReview(data.updates); return; }
     incoming = Array.isArray(data) ? data : data.games;
     if (!Array.isArray(incoming)) throw new Error();
   } catch {
@@ -1995,6 +1999,48 @@ async function openImportReview(items) {
 function closeImport() {
   closeMini();
   $("miniModal").classList.remove("wide-modal");
+}
+
+/* =========================================================
+   Update existing games from a file (e.g. my-notes-update.json)
+   Games are found by title; you see every change before it's saved.
+   ========================================================= */
+function openUpdateReview(updates) {
+  const rows = updates.map(u => ({ u, game: games.find(g => normTitle(g.title) === normTitle(u.title)) }));
+  const found = rows.filter(r => r.game);
+  const missing = rows.filter(r => !r.game);
+  const fieldNames = { notes: "Notes", rating: "Rating", status: "Status", pros: "Pros", cons: "Cons" };
+
+  $("miniModal").classList.add("wide-modal");
+  openMini(`
+    <h2>Update ${found.length} game${found.length === 1 ? "" : "s"}</h2>
+    ${missing.length ? `<p class="hint" style="color:var(--accent-2)">Not found in your library (skipped): ${missing.map(r => esc(r.u.title)).join(", ")}</p>` : ""}
+    <div class="imp-list">
+      ${found.map(r => Object.entries(r.u.set).map(([k, v]) => `
+        <div class="upd-row">
+          <div class="imp-title">${esc(r.game.title)} <span class="hint">· ${esc(fieldNames[k] || k)}</span></div>
+          ${r.game[k] ? `<div class="upd-old">${esc(r.game[k])}</div>` : ""}
+          <div class="upd-new">${esc(v)}</div>
+        </div>`).join("")).join("")}
+    </div>
+    <div class="modal-actions">
+      <button class="btn" id="updCancel">Cancel</button>
+      <button class="btn primary" id="updGo" ${found.length ? "" : "disabled"}>Apply</button>
+    </div>`);
+  $("updCancel").onclick = closeImport;
+  $("updGo").onclick = async () => {
+    $("updGo").disabled = true;
+    let n = 0;
+    for (const r of found) {
+      $("updGo").textContent = `Saving ${++n}/${found.length}…`;
+      const { error } = await sb.from("games").update({ ...r.u.set, updated_at: new Date().toISOString() }).eq("id", r.game.id);
+      if (error) { showError(`Couldn't update "${r.game.title}"`, error); continue; }
+      Object.assign(r.game, r.u.set);
+    }
+    closeImport();
+    render();
+    toast(`Updated ${found.length} games`);
+  };
 }
 
 /* ---------- small window: close by clicking outside ---------- */
