@@ -1969,7 +1969,7 @@ async function openImportReview(items) {
         edition: it.edition || null,
         developer: (m && m.developer) || null,
         platform: it.platform || null,
-        year: (m && m.year) || it.year || null,
+        year: it.releaseYear || (m && m.year) || it.year || null,
         status: it.status,
         playtime: it.playtime ?? null,
         rating: it.rating ?? null,
