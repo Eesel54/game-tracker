@@ -267,7 +267,7 @@
   .tier-row { display: flex; min-height: 162px; border-bottom: 1px solid var(--border); background: var(--panel); }
   .tier-row:last-child { border-bottom: 0; }
   .tier-label { width: 140px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; text-align: center;
-                font-weight: 800; font-size: 34px; padding: 8px; word-break: break-word; line-height: 1.1; }
+                font-weight: 600; font-size: 32px; padding: 8px; word-break: break-word; line-height: 1.1; }
   .tier-drop { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; align-content: flex-start; min-height: 162px; }
   .tthumb { width: 109px; height: 145px; border-radius: 7px; overflow: hidden; cursor: grab; background: var(--panel-2);
             border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
@@ -304,7 +304,7 @@
   .goty-year { font-size: 28px; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
   .goty-fav-name { font-weight: 600; color: var(--accent-2); }
   .goty-games { display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 8px; }
-  .goty-game { position: relative; width: 165px; flex-shrink: 0; cursor: pointer; padding: 5px; border-radius: 12px;
+  .goty-game { position: relative; width: 165px; flex-shrink: 0; display: flex; flex-direction: column; cursor: pointer; padding: 5px; border-radius: 12px;
                border: 2px solid transparent; transition: transform 0.12s; }
   .goty-game:hover { transform: translateY(-3px); border-color: var(--border); }
   .goty-game .cover { width: 100%; }
@@ -315,6 +315,7 @@
                       filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
   .goty-game-title { font-weight: 600; font-size: 13px; margin-top: 6px; line-height: 1.25; }
   .goty-game-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-top: 2px; min-height: 18px; }
+  .goty-game-meta { margin-top: auto; padding-top: 6px; } /* always at the bottom of the card */
   .goty-game-meta .goty-open { width: 30px; height: 30px; border-radius: 7px; font-size: 17px; color: var(--text);
                                background: var(--panel-2); border: 1px solid var(--border); }
   .goty-game-meta .goty-open:hover { border-color: var(--muted); background: #2c313b; }
