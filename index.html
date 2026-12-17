@@ -259,27 +259,39 @@
   .gt-select { padding: 5px 8px; }
 
   /* ---------- Tier list ---------- */
-  .tl-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
-  .tl-toolbar select { min-width: 180px; }
+  .tl-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+  .tl-toolbar select { min-width: 220px; font-size: 16px; padding: 9px 12px; }
+  .tl-toolbar .btn { font-size: 15px; }
   .tl-filterinfo { margin: -6px 0 12px; }
   .tier-board { border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
-  .tier-row { display: flex; min-height: 96px; border-bottom: 1px solid var(--border); background: var(--panel); }
+  .tier-row { display: flex; min-height: 162px; border-bottom: 1px solid var(--border); background: var(--panel); }
   .tier-row:last-child { border-bottom: 0; }
-  .tier-label { width: 96px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; text-align: center;
-                font-weight: 700; font-size: 22px; padding: 6px; word-break: break-word; }
-  .tier-drop { flex: 1; display: flex; flex-wrap: wrap; gap: 6px; padding: 6px; align-content: flex-start; min-height: 96px; }
-  .tthumb { width: 63px; height: 84px; border-radius: 5px; overflow: hidden; cursor: grab; background: var(--panel-2);
+  .tier-label { width: 140px; flex-shrink: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+                font-weight: 800; font-size: 34px; padding: 8px; word-break: break-word; line-height: 1.1; }
+  .tier-drop { flex: 1; display: flex; flex-wrap: wrap; gap: 8px; padding: 8px; align-content: flex-start; min-height: 162px; }
+  .tthumb { width: 109px; height: 145px; border-radius: 7px; overflow: hidden; cursor: grab; background: var(--panel-2);
             border: 1px solid var(--border); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
   .tthumb img { width: 100%; height: 100%; object-fit: cover; pointer-events: none; }
-  .tthumb span { font-size: 10px; text-align: center; padding: 4px; color: var(--muted); line-height: 1.2; }
+  .tthumb span { font-size: 13px; text-align: center; padding: 6px; color: var(--muted); line-height: 1.25; }
   .tthumb:hover { border-color: var(--muted); }
   .tghost { opacity: 0.35; }
-  .tier-pool { margin-top: 18px; background: var(--panel); border: 1px dashed var(--border); border-radius: 10px; padding: 10px; }
-  .pool-head { font-weight: 600; margin-bottom: 6px; }
+  .tier-pool { margin-top: 20px; background: var(--panel); border: 1px dashed var(--border); border-radius: 10px; padding: 12px; }
+  .tier-pool .tier-drop { min-height: 162px; }
+  .pool-head { font-weight: 700; font-size: 17px; margin-bottom: 8px; }
   .tier-editor { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
   .te-row { display: flex; gap: 8px; align-items: center; }
   .te-row .te-name { flex: 1; }
-  .te-row input[type=color] { width: 40px; height: 34px; padding: 2px; }
+  .te-colorwrap { position: relative; }
+  .te-swatch { width: 38px; height: 34px; border-radius: 7px; border: 2px solid var(--border); cursor: pointer; display: block; }
+  .te-swatch:hover { border-color: var(--text); }
+  .te-palette { position: absolute; top: calc(100% + 6px); left: 0; z-index: 5; width: 236px; background: var(--panel-2);
+                border: 1px solid var(--border); border-radius: 10px; padding: 10px; box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+                display: flex; flex-direction: column; gap: 6px; }
+  .te-swatches { display: grid; grid-template-columns: repeat(8, 1fr); gap: 5px; }
+  .te-pick { width: 100%; aspect-ratio: 1; border-radius: 5px; border: 1px solid rgba(255,255,255,0.15); cursor: pointer; padding: 0; }
+  .te-pick:hover { transform: scale(1.15); border-color: #fff; }
+  .te-custom { flex-direction: row; align-items: center; gap: 8px; color: var(--text); margin-top: 4px; }
+  .te-custom input[type=color] { width: 40px; height: 28px; padding: 2px; }
   .te-row .mp-icon:disabled { opacity: 0.25; cursor: default; }
   .tf-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
   .tf-grid .full { grid-column: 1 / -1; }
@@ -292,7 +304,7 @@
   .goty-year { font-size: 28px; font-weight: 800; color: var(--accent); letter-spacing: 1px; }
   .goty-fav-name { font-weight: 600; color: var(--accent-2); }
   .goty-games { display: flex; gap: 14px; overflow-x: auto; padding: 6px 2px 8px; }
-  .goty-game { position: relative; width: 130px; flex-shrink: 0; cursor: pointer; padding: 5px; border-radius: 12px;
+  .goty-game { position: relative; width: 165px; flex-shrink: 0; cursor: pointer; padding: 5px; border-radius: 12px;
                border: 2px solid transparent; transition: transform 0.12s; }
   .goty-game:hover { transform: translateY(-3px); border-color: var(--border); }
   .goty-game .cover { width: 100%; }
@@ -303,8 +315,14 @@
                       filter: drop-shadow(0 2px 3px rgba(0,0,0,0.6)); }
   .goty-game-title { font-weight: 600; font-size: 13px; margin-top: 6px; line-height: 1.25; }
   .goty-game-meta { display: flex; justify-content: space-between; align-items: center; font-size: 12px; margin-top: 2px; min-height: 18px; }
-  .goty-open { color: var(--muted); }
-  .goty-open:hover { color: var(--text); }
+  .goty-game-meta .goty-open { width: 30px; height: 30px; border-radius: 7px; font-size: 17px; color: var(--text);
+                               background: var(--panel-2); border: 1px solid var(--border); }
+  .goty-game-meta .goty-open:hover { border-color: var(--muted); background: #2c313b; }
+  .goty-game-title { font-size: 14px !important; }
+  .goty-toolbar { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 18px; }
+  .goty-toolbar input[type=search] { flex: 1; min-width: 220px; }
+  .goty-toolbar label.check { white-space: nowrap; }
+  .goty-game.match { border-color: var(--accent); }
   /* ---------- IGDB search ---------- */
   .igdb { position: relative; margin-bottom: 18px; }
   .igdb input { width: 100%; }
@@ -1542,9 +1560,12 @@ function selectTierList(id) {
 }
 
 async function createTierList(name) {
+  // New lists start with the same tiers (names + colors) as the list you're looking at
+  const base = currentTierList();
+  const tiers = (base && base.tiers.length ? base.tiers : DEFAULT_TIERS).map(t => ({ name: t.name, color: t.color }));
   const row = {
     id: newId(), name,
-    tiers: DEFAULT_TIERS.map(t => ({ id: newId(), ...t })),
+    tiers: tiers.map(t => ({ id: newId(), ...t })),
     filters: {}, placements: {},
   };
   const { data, error } = await sb.from("tier_lists").insert(row).select().single();
@@ -1608,13 +1629,13 @@ async function renderTiers() {
     <div class="tl-toolbar">
       <select id="tlSelect">${tierLists.map(t =>
         `<option value="${esc(t.id)}" ${t.id === list.id ? "selected" : ""}>${esc(t.name)}</option>`).join("")}</select>
-      <button class="btn small" id="tlNew">+ New list</button>
-      <button class="btn small" id="tlRename">Rename</button>
-      <button class="btn small" id="tlTiers">Edit tiers</button>
-      <button class="btn small ${activeFilters ? "active" : ""}" id="tlFilters">Filters${activeFilters ? " ✓" : ""}</button>
+      <button class="btn" id="tlNew">+ New list</button>
+      <button class="btn" id="tlRename">Rename</button>
+      <button class="btn" id="tlTiers">Edit tiers</button>
+      <button class="btn ${activeFilters ? "active" : ""}" id="tlFilters">Filters${activeFilters ? " ✓" : ""}</button>
       <span class="spacer"></span>
-      <button class="btn small" id="tlReset" title="Move every game back to Unranked">Reset</button>
-      <button class="btn small danger" id="tlDelete">Delete list</button>
+      <button class="btn" id="tlReset" title="Move every game back to Unranked">Reset</button>
+      <button class="btn danger" id="tlDelete">Delete list</button>
     </div>
     ${activeFilters ? `<div class="hint tl-filterinfo">Showing: ${esc(activeFilters)}</div>` : ""}
     <div class="tier-board">${rows}</div>
@@ -1738,6 +1759,15 @@ function openMini(html) {
 function closeMini() { $("miniOverlay").classList.remove("open"); }
 
 /* ---------- tier editor ---------- */
+// Preset tier colors (TierMaker style) + every color you've used in your lists
+const TIER_PALETTE = ["#ff7f7f", "#ffbf7f", "#ffdf7f", "#ffff7f", "#bfff7f", "#7fff7f", "#7fffff",
+                      "#7fbfff", "#7f7fff", "#ff7fff", "#bf7fbf", "#e5383b", "#3b3b3b", "#858585", "#cfcfcf", "#ffffff"];
+function usedColors() {
+  const set = new Set();
+  for (const l of tierLists) for (const t of l.tiers) if (t.color) set.add(t.color.toLowerCase());
+  return [...set].filter(c => !TIER_PALETTE.includes(c));
+}
+
 function openTierEditor(list) {
   let tiers = list.tiers.map(t => ({ ...t }));
   const draw = () => {
@@ -1746,7 +1776,16 @@ function openTierEditor(list) {
       <div class="tier-editor">
         ${tiers.map((t, i) => `
           <div class="te-row" data-i="${i}">
-            <input type="color" class="te-color" value="${esc(t.color)}">
+            <div class="te-colorwrap">
+              <button class="te-swatch" style="background:${esc(t.color)}" title="Change color"></button>
+              <div class="te-palette" hidden>
+                <div class="hint">Presets</div>
+                <div class="te-swatches">${TIER_PALETTE.map(c => `<button class="te-pick" data-c="${c}" style="background:${c}" title="${c}"></button>`).join("")}</div>
+                ${usedColors().length ? `<div class="hint">Your colors</div>
+                <div class="te-swatches">${usedColors().map(c => `<button class="te-pick" data-c="${esc(c)}" style="background:${esc(c)}" title="${esc(c)}"></button>`).join("")}</div>` : ""}
+                <label class="te-custom">Custom <input type="color" class="te-color" value="${esc(t.color)}"></label>
+              </div>
+            </div>
             <input class="te-name" value="${esc(t.name)}" maxlength="20">
             <button class="mp-icon te-up" title="Move up" ${i === 0 ? "disabled" : ""}>▲</button>
             <button class="mp-icon te-down" title="Move down" ${i === tiers.length - 1 ? "disabled" : ""}>▼</button>
@@ -1762,13 +1801,27 @@ function openTierEditor(list) {
     const box = $("miniModal");
     box.querySelectorAll(".te-row").forEach(row => {
       const i = Number(row.dataset.i);
-      row.querySelector(".te-color").oninput = e => { tiers[i].color = e.target.value; };
+      const setColor = c => { tiers[i].color = c; row.querySelector(".te-swatch").style.background = c; };
+      row.querySelector(".te-swatch").onclick = () => {
+        const pal = row.querySelector(".te-palette");
+        const wasOpen = !pal.hidden;
+        box.querySelectorAll(".te-palette").forEach(x => x.hidden = true);
+        pal.hidden = wasOpen;
+      };
+      row.querySelectorAll(".te-pick").forEach(b => b.onclick = () => { setColor(b.dataset.c); row.querySelector(".te-palette").hidden = true; });
+      row.querySelector(".te-color").oninput = e => setColor(e.target.value);
       row.querySelector(".te-name").oninput = e => { tiers[i].name = e.target.value; };
       row.querySelector(".te-up").onclick = () => { [tiers[i - 1], tiers[i]] = [tiers[i], tiers[i - 1]]; draw(); };
       row.querySelector(".te-down").onclick = () => { [tiers[i + 1], tiers[i]] = [tiers[i], tiers[i + 1]]; draw(); };
       row.querySelector(".te-del").onclick = () => { tiers.splice(i, 1); draw(); };
     });
-    $("teAdd").onclick = () => { tiers.push({ id: newId(), name: "New", color: "#9aa0ab" }); draw(); };
+    $("teAdd").onclick = () => {
+      // new tier gets the next preset color that isn't used yet
+      const used = new Set(tiers.map(t => t.color.toLowerCase()));
+      const color = TIER_PALETTE.find(c => !used.has(c)) || "#9aa0ab";
+      tiers.push({ id: newId(), name: "New", color });
+      draw();
+    };
     $("teCancel").onclick = closeMini;
     $("teSave").onclick = async () => {
       tiers = tiers.map(t => ({ ...t, name: t.name.trim() || "?" }));
@@ -1844,52 +1897,88 @@ function openTierFilters(list) {
    ========================================================= */
 let gotyPicks = []; // [{ year, game_id }]
 
+// Search / filter state for the Game of the Year page
+const gotyFilter = { q: "", status: "", year: "", onlyOpen: false };
+
 function renderGoty() {
+  const page = $("gotyPage");
   // "Played" = everything except Backlog
   const played = games.filter(g => g.year && g.status !== "backlog");
-  const years = [...new Set(played.map(g => g.year))].sort((a, b) => b - a);
-  if (!years.length) {
-    $("gotyPage").innerHTML = `<div class="empty">Games you've played (anything except Backlog) with a release year show up here.</div>`;
+  const allYears = [...new Set(played.map(g => g.year))].sort((a, b) => b - a);
+  if (!allYears.length) {
+    page.innerHTML = `<div class="empty">Games you've played (anything except Backlog) with a release year show up here.</div>`;
     return;
   }
-  $("gotyPage").innerHTML = `
-    <p class="hint goty-help">Click a game to make it your favourite of that year. Click it again to remove the pick.</p>
-    ${years.map(y => {
-      const pick = gotyPicks.find(p => p.year === y);
-      const list = played.filter(g => g.year === y)
-        .sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
-      const fav = pick && list.find(g => g.id === pick.game_id);
-      if (fav) list.splice(list.indexOf(fav), 1), list.unshift(fav); // favourite first
-      return `
-        <section class="goty-row" data-year="${y}">
-          <div class="goty-head">
-            <span class="goty-year">${y}</span>
-            ${fav ? `<span class="goty-fav-name">👑 ${esc(fav.title)}</span>
-                     <button class="btn small goty-play" data-id="${esc(fav.id)}">▶ Theme</button>`
-                  : `<span class="hint">No favourite picked yet</span>`}
-          </div>
-          <div class="goty-games">
-            ${list.map(g => `
-              <div class="goty-game ${fav && fav.id === g.id ? "fav" : ""}" data-id="${esc(g.id)}"
-                   title="${fav && fav.id === g.id ? "Your favourite – click to remove" : "Make this your favourite of " + y}">
-                ${fav && fav.id === g.id ? `<span class="crown">👑</span>` : ""}
-                ${coverHTML(g)}
-                <div class="goty-game-title">${esc(g.title)}</div>
-                <div class="goty-game-meta">
-                  <span class="stars">${scoreText(g.rating)}</span>
-                  <button class="mp-icon goty-open" title="Open game">↗</button>
-                </div>
-              </div>`).join("")}
-          </div>
-        </section>`;
-    }).join("")}`;
 
-  const page = $("gotyPage");
-  page.querySelectorAll(".goty-game").forEach(el => el.onclick = e => {
+  // Toolbar is built once, so typing in the search box isn't interrupted
+  if (!$("gotyRows")) {
+    page.innerHTML = `
+      <div class="goty-toolbar">
+        <input type="search" id="gotySearch" placeholder="Search games or developers…">
+        <select id="gotyStatus">
+          <option value="">All played</option>
+          ${STATUSES.filter(s => s.value !== "backlog").map(s => `<option value="${s.value}">${s.label}</option>`).join("")}
+        </select>
+        <select id="gotyYear"></select>
+        <label class="check"><input type="checkbox" id="gotyOnlyOpen"> Only years without a favourite</label>
+      </div>
+      <p class="hint goty-help">Click a game to make it your favourite of that year. Click it again to remove the pick. ↗ opens the game.</p>
+      <div id="gotyRows"></div>`;
+    $("gotySearch").oninput = e => { gotyFilter.q = e.target.value; renderGoty(); };
+    $("gotyStatus").onchange = e => { gotyFilter.status = e.target.value; renderGoty(); };
+    $("gotyYear").onchange = e => { gotyFilter.year = e.target.value; renderGoty(); };
+    $("gotyOnlyOpen").onchange = e => { gotyFilter.onlyOpen = e.target.checked; renderGoty(); };
+  }
+  $("gotySearch").value = gotyFilter.q;
+  $("gotyStatus").value = gotyFilter.status;
+  $("gotyOnlyOpen").checked = gotyFilter.onlyOpen;
+  $("gotyYear").innerHTML = `<option value="">All years</option>` +
+    allYears.map(y => `<option value="${y}" ${String(y) === gotyFilter.year ? "selected" : ""}>${y}</option>`).join("");
+
+  const q = gotyFilter.q.trim().toLowerCase();
+  const matches = g =>
+    (!gotyFilter.status || g.status === gotyFilter.status) &&
+    (!q || [g.title, g.developer, g.edition].join(" ").toLowerCase().includes(q));
+
+  const rows = allYears.filter(y => !gotyFilter.year || String(y) === gotyFilter.year).map(y => {
+    const pick = gotyPicks.find(p => p.year === y);
+    const all = played.filter(g => g.year === y);
+    const fav = pick && all.find(g => g.id === pick.game_id);
+    if (gotyFilter.onlyOpen && fav) return "";
+    const list = all.filter(matches).sort((a, b) => (b.rating ?? -1) - (a.rating ?? -1));
+    if (!list.length) return "";
+    if (fav && list.includes(fav)) list.splice(list.indexOf(fav), 1), list.unshift(fav); // favourite first
+    return `
+      <section class="goty-row" data-year="${y}">
+        <div class="goty-head">
+          <span class="goty-year">${y}</span>
+          ${fav ? `<span class="goty-fav-name">👑 ${esc(fav.title)}</span>
+                   <button class="btn small goty-play" data-id="${esc(fav.id)}">▶ Theme</button>`
+                : `<span class="hint">No favourite picked yet</span>`}
+          <span class="hint">${all.length} game${all.length === 1 ? "" : "s"}</span>
+        </div>
+        <div class="goty-games">
+          ${list.map(g => `
+            <div class="goty-game ${fav && fav.id === g.id ? "fav" : ""}" data-id="${esc(g.id)}"
+                 title="${fav && fav.id === g.id ? "Your favourite – click to remove" : "Make this your favourite of " + y}">
+              ${fav && fav.id === g.id ? `<span class="crown">👑</span>` : ""}
+              ${coverHTML(g)}
+              <div class="goty-game-title">${esc(g.title)}</div>
+              <div class="goty-game-meta">
+                <span class="stars">${scoreText(g.rating)}</span>
+                <button class="mp-icon goty-open" title="Open game">↗</button>
+              </div>
+            </div>`).join("")}
+        </div>
+      </section>`;
+  }).join("");
+
+  $("gotyRows").innerHTML = rows || `<div class="empty">No games match your search.</div>`;
+  $("gotyRows").querySelectorAll(".goty-game").forEach(el => el.onclick = e => {
     if (e.target.closest(".goty-open")) { openDetail(el.dataset.id); return; }
     toggleGotyPick(Number(el.closest(".goty-row").dataset.year), el.dataset.id);
   });
-  page.querySelectorAll(".goty-play").forEach(el => el.onclick = () => {
+  $("gotyRows").querySelectorAll(".goty-play").forEach(el => el.onclick = () => {
     openDetail(el.dataset.id);
     $("themeBtn").click();
   });
