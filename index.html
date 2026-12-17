@@ -249,6 +249,8 @@
   .gt-title { font-weight: 700; font-size: 14px; }
   .gt-summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
   .gt-summary .hint { margin-right: 8px; }
+  .gt-more { font-size: 12px; font-weight: 600; color: var(--text); background: var(--border); border-radius: 99px; padding: 3px 9px; }
+  .game-tiers[open] .gt-summary { display: none; } /* the full list is shown below when open */
   .tier-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 6px;
                 border-radius: 5px; font-weight: 800; font-size: 13px; line-height: 1; }
   .tier-badge.unranked { background: var(--border); color: var(--muted); }
@@ -1278,7 +1280,7 @@ $("gameForm").addEventListener("submit", async e => {
 
   // Adding a game that's already in the library → ask first
   if (!existing) {
-    const same = games.find(g => normTitle(g.title) === normTitle(row.title));
+    const same = findSameGame(row);
     if (same) {
       const ok = await askDialog(
         "Already in your library",
@@ -1480,6 +1482,22 @@ $("importFile").onchange = async e => {
   await loadGames();
   toast(`Imported ${count} games`);
 };
+
+/* ---------- Is this game already in the library? ---------- */
+// Same IGDB game, or same title once words like "Remake" / "Definitive Edition" are ignored
+function baseTitle(t) {
+  return normTitle(String(t || "").toLowerCase()
+    .replace(/\b(the )?(definitive|complete|ultimate|deluxe|gold|enhanced|anniversary|game of the year|goty|director'?s cut) edition\b/g, "")
+    .replace(/\b(remake|remastered|remaster|hd|goty)\b/g, ""));
+}
+
+function findSameGame(row) {
+  return games.find(g =>
+    (row.igdb_id && g.igdb_id && Number(g.igdb_id) === Number(row.igdb_id)) ||
+    normTitle(g.title) === normTitle(row.title) ||
+    (baseTitle(g.title) && baseTitle(g.title) === baseTitle(row.title))
+  ) || null;
+}
 
 /* ---------- Small "are you sure?" window ---------- */
 function askDialog(title, html, okLabel = "OK") {
@@ -1689,7 +1707,8 @@ function renderGameTiers(g, open = false) {
     <details class="game-tiers" ${open ? "open" : ""}>
       <summary>
         <span class="gt-title">Tier lists</span>
-        <span class="gt-summary">${ranked.map(({ l, t }) => `${badge(t)}<span class="hint">${esc(l.name)}</span>`).join("")}</span>
+        <span class="gt-summary">${ranked.slice(0, 3).map(({ l, t }) => `${badge(t)}<span class="hint">${esc(l.name)}</span>`).join("")}${
+          ranked.length > 3 ? `<span class="gt-more">+${ranked.length - 3} more</span>` : ""}</span>
       </summary>
       ${ranked.map(({ l, t }) => `
         <div class="gt-row">
