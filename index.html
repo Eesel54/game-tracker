@@ -40,10 +40,10 @@
     padding: 14px 24px;
   }
   .top-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-  h1 { margin: 0; font-size: 22px; letter-spacing: 0.5px; }
+  h1 { margin: 0; font-size: 28px; letter-spacing: 0.5px; }
   h1 { color: #fff; }
   h1 span { color: var(--accent); }
-  .stats { color: var(--muted); font-size: 14px; display: flex; gap: 16px; flex-wrap: wrap; }
+  .stats { color: var(--muted); font-size: 16px; display: flex; gap: 20px; flex-wrap: wrap; }
   .stats b { color: var(--text); }
   .spacer { flex: 1; }
   .controls { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
@@ -63,11 +63,26 @@
     background: var(--panel-2);
     border: 1px solid var(--border);
     border-radius: 8px;
-    padding: 8px 14px;
+    padding: 9px 14px;
     cursor: pointer;
     white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    line-height: 1.2; text-align: center;
+    transition: border-color 0.15s, background 0.15s, filter 0.15s;
   }
-  .btn:hover { border-color: var(--muted); }
+  .btn:hover { border-color: var(--muted); background: #2c313b; }
+  .btn:disabled { opacity: 0.55; cursor: default; }
+
+  /* filter dropdowns + inputs react to the mouse like buttons */
+  select { cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+  select:hover, .filter-panel input:hover, .controls input[type=search]:hover { border-color: var(--muted); background: #2c313b; }
+  select:focus { border-color: var(--accent); }
+  .chip, .mini-player .pp, .mp-icon { display: inline-flex; align-items: center; justify-content: center; line-height: 1; }
+
+  /* no scrolling of the page behind an open window */
+  html { scrollbar-gutter: stable; }
+  body.modal-open { overflow: hidden; }
+  #miniOverlay { z-index: 110; }
   .btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
   .btn.primary:hover { filter: brightness(1.1); }
   .btn.danger { color: var(--bad); }
@@ -198,8 +213,9 @@
 
 
   /* ---------- Navigation + filters ---------- */
-  .tabs { display: flex; gap: 4px; margin-left: 8px; }
-  .tabs a { color: var(--muted); text-decoration: none; padding: 6px 12px; border-radius: 8px; font-weight: 600; font-size: 14px; }
+  .tabs { display: flex; gap: 6px; margin-left: 14px; }
+  .tabs a { color: var(--muted); text-decoration: none; padding: 9px 16px; border-radius: 8px; font-weight: 600; font-size: 16px;
+            display: inline-flex; align-items: center; justify-content: center; line-height: 1; transition: background 0.15s, color 0.15s; }
   .tabs a:hover { color: var(--text); background: var(--panel-2); }
   .tabs a.on { color: #fff; background: var(--panel-2); box-shadow: inset 0 -2px 0 var(--accent); }
   header > .stats { margin-top: 8px; }
@@ -223,6 +239,22 @@
   .imp-match { display: flex; gap: 10px; align-items: center; min-width: 0; }
   .imp-match img, .imp-match .igdb-noimg { width: 34px; height: 45px; object-fit: cover; border-radius: 4px; flex-shrink: 0; }
   .imp-picker { grid-column: 1 / -1; background: var(--panel); border-radius: 8px; padding: 8px; max-height: 300px; overflow-y: auto; }
+
+  /* ---------- Tier lists on a game's page ---------- */
+  .game-tiers { margin-top: 16px; background: var(--panel-2); border-radius: 8px; padding: 10px 12px; }
+  .game-tiers summary { cursor: pointer; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; list-style: none; }
+  .game-tiers summary::-webkit-details-marker { display: none; }
+  .game-tiers summary::before { content: "▸"; color: var(--muted); transition: transform 0.15s; }
+  .game-tiers[open] summary::before { transform: rotate(90deg); }
+  .gt-title { font-weight: 700; font-size: 14px; }
+  .gt-summary { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .gt-summary .hint { margin-right: 8px; }
+  .tier-badge { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 22px; padding: 0 6px;
+                border-radius: 5px; font-weight: 800; font-size: 13px; line-height: 1; }
+  .tier-badge.unranked { background: var(--border); color: var(--muted); }
+  .gt-row { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .gt-name { flex: 1; }
+  .gt-select { padding: 5px 8px; }
 
   /* ---------- Tier list ---------- */
   .tl-toolbar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
@@ -592,6 +624,11 @@ function showPage() {
 }
 window.addEventListener("hashchange", () => { if (user) showPage(); });
 
+// Stop the page behind an open window from scrolling
+new MutationObserver(() => {
+  document.body.classList.toggle("modal-open", !!document.querySelector(".overlay.open"));
+}).observe(document.body, { subtree: true, attributes: true, attributeFilter: ["class"] });
+
 /* =========================================================
    Login
    ========================================================= */
@@ -832,6 +869,7 @@ function openDetail(id) {
           <div class="cons"><h3>Cons</h3>${cons.length ? `<ul>${cons.map(c => `<li>${esc(c)}</li>`).join("")}</ul>` : `<span class="hint">–</span>`}</div>
         </div>` : ""}
         ${g.notes ? `<div class="notes">${esc(g.notes)}</div>` : ""}
+        <div id="gameTiers"></div>
         <div class="dlc-section">
           <div class="dlc-head">
             <h3>DLC</h3>
@@ -864,6 +902,7 @@ function openDetail(id) {
   $("closeDetailBtn").onclick = closeDetail;
   $("editBtn").onclick = () => { closeDetail(); openEdit(id); };
   renderDlcs(g);
+  renderGameTiers(g);
   $("addDlcBtn").onclick = () => openDlcForm(g);
   $("deleteBtn").onclick = async () => {
     if (!confirm(`Delete "${g.title}"? This can't be undone.`)) return;
@@ -1237,6 +1276,19 @@ $("gameForm").addEventListener("submit", async e => {
   if (existing && existing.igdb_id !== currentIgdbId) row.theme_video = null;
   if (!row.title) return;
 
+  // Adding a game that's already in the library → ask first
+  if (!existing) {
+    const same = games.find(g => normTitle(g.title) === normTitle(row.title));
+    if (same) {
+      const ok = await askDialog(
+        "Already in your library",
+        `<b>${esc(same.title)}</b>${same.edition ? ` (${esc(same.edition)})` : ""} is already added` +
+        `${same.status ? ` as <b>${esc(statusLabel(same.status))}</b>` : ""}. Add it again anyway?`,
+        "Add anyway");
+      if (!ok) return;
+    }
+  }
+
   $("saveBtn").disabled = true;
   try {
     const id = existing ? existing.id : crypto.randomUUID();
@@ -1429,6 +1481,24 @@ $("importFile").onchange = async e => {
   toast(`Imported ${count} games`);
 };
 
+/* ---------- Small "are you sure?" window ---------- */
+function askDialog(title, html, okLabel = "OK") {
+  return new Promise(resolve => {
+    openMini(`
+      <h2>${esc(title)}</h2>
+      <p style="line-height:1.5">${html}</p>
+      <div class="modal-actions">
+        <button class="btn" id="askNo">Cancel</button>
+        <button class="btn primary" id="askYes">${esc(okLabel)}</button>
+      </div>`);
+    const done = v => { closeMini(); resolve(v); };
+    $("askNo").onclick = () => done(false);
+    $("askYes").onclick = () => done(true);
+    $("miniOverlay").onmousedown = e => { if (e.target === $("miniOverlay")) done(false); };
+    setTimeout(() => $("askYes").focus(), 50);
+  });
+}
+
 /* =========================================================
    Tier lists
    ========================================================= */
@@ -1600,6 +1670,45 @@ function filterSummary(f) {
   if (f.trophyOnly) parts.push("🏆 only");
   if (f.hasDlc) parts.push("has DLC");
   return parts.join(", ");
+}
+
+/* ---------- Tier lists on a game's page ---------- */
+function tierOf(list, gameId) {
+  return list.tiers.find(t => (list.placements[t.id] || []).includes(gameId)) || null;
+}
+
+function renderGameTiers(g, open = false) {
+  const box = $("gameTiers");
+  if (!box) return;
+  const lists = tierLists.filter(l => matchesFilters(g, l.filters || {}));
+  if (!lists.length) { box.innerHTML = ""; return; }
+  const ranked = lists.map(l => ({ l, t: tierOf(l, g.id) }));
+  const badge = t => t ? `<span class="tier-badge" style="background:${esc(t.color)};color:${textColorFor(t.color)}">${esc(t.name)}</span>`
+                       : `<span class="tier-badge unranked">–</span>`;
+  box.innerHTML = `
+    <details class="game-tiers" ${open ? "open" : ""}>
+      <summary>
+        <span class="gt-title">Tier lists</span>
+        <span class="gt-summary">${ranked.map(({ l, t }) => `${badge(t)}<span class="hint">${esc(l.name)}</span>`).join("")}</span>
+      </summary>
+      ${ranked.map(({ l, t }) => `
+        <div class="gt-row">
+          ${badge(t)}
+          <span class="gt-name">${esc(l.name)}</span>
+          <select class="gt-select" data-list="${esc(l.id)}">
+            <option value="">Unranked</option>
+            ${l.tiers.map(x => `<option value="${esc(x.id)}" ${t && t.id === x.id ? "selected" : ""}>${esc(x.name)}</option>`).join("")}
+          </select>
+        </div>`).join("")}
+    </details>`;
+  box.querySelectorAll(".gt-select").forEach(sel => sel.onchange = async () => {
+    const list = tierLists.find(l => l.id === sel.dataset.list);
+    const placements = {};
+    for (const [tierId, ids] of Object.entries(list.placements || {})) placements[tierId] = ids.filter(id => id !== g.id);
+    if (sel.value) placements[sel.value] = [...(placements[sel.value] || []), g.id];
+    await saveTierList(list, { placements });
+    renderGameTiers(g, true);
+  });
 }
 
 /* ---------- small window helpers ---------- */
